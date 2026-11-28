@@ -3,7 +3,7 @@
 // Zasada: obiekt budowany OD ZERA z listy dozwolonych pól – nic nie jest kopiowane hurtem ze stanu
 // wewnętrznego. `correct`, `fiftyRemove` i `note` pytania nie wychodzą przed Q_REVEAL do nikogo
 // (wyjątek: po rezygnacji w GAME_OVER `result.correct`). Rozkład typów sali dopiero od Q_LOCKED.
-const { winningsFor, percentOf, LETTERS, Q_PHASES, ROUND_ACTIVE, ROUND_PHASES, FFF_PHASES } = require('./game');
+const { winningsFor, percentOf, poolStatus, LETTERS, Q_PHASES, ROUND_ACTIVE, ROUND_PHASES, FFF_PHASES } = require('./game');
 
 const ROLES = ['host', 'screen', 'seat', 'play'];
 const RESULT_PHASES = ['Q_REVEAL', 'GAME_OVER', 'WIN'];
@@ -44,7 +44,7 @@ function buildGame(s, role) {
     joinLocked: bool(s.joinLocked),
   };
   if ((role === 'host' || role === 'screen') && s.phase === 'LOBBY' && typeof s.qr === 'string') g.qr = s.qr;
-  if (role === 'host') g.setName = String(s.setName || '');
+  if (role === 'host') { g.setName = String(s.setName || ''); g.pool = poolStatus(s); }
   return g;
 }
 

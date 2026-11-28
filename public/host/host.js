@@ -184,6 +184,8 @@
       if (!(opts && opts.quietCodes && ack && opts.quietCodes.includes(ack.error))) toast(errText(ack), 'err');
     } else if (type === 'removeDisconnected') {
       toast(ack.removed ? 'Usunięto rozłączonych: ' + ack.removed + '.' : 'Nie było kogo usunąć.', 'ok');
+    } else if (type === 'resetQuestions') {
+      toast('Zestaw od nowa – wszystkie pytania wróciły do puli.', 'ok');
     } else if (type === 'addPlayer') {
       toast('Dodano ucznia bez telefonu: ' + (data && data.name) + '.', 'ok');
     } else if (type !== 'pair' && type !== 'unpair' && type !== 'lockJoin' && type !== 'rename' && type !== 'rules') {
@@ -222,6 +224,8 @@
       }
       case 'toLobby':
         return true;
+      case 'resetQuestions':
+        return confirmDlg('Zacząć zestaw od nowa?', 'Wszystkie pytania zestawu „' + ((S && S.game.setName) || '') + '” wrócą do puli. Kolejni gracze mogą dostać pytania, które już dziś padły.', 'Zacznij od nowa');
       default:
         return true;
     }
@@ -440,6 +444,10 @@
     const q = st.round && st.round.question;
     return !!q && ((st.phase === 'Q_ANSWERS' && q.shownCount === 4) || st.phase === 'Q_SELECTED');
   }
+  // Pula pytań zestawu (stan od serwera): czy starczy na kolejnego gracza i na eliminacje.
+  const poolOf = (st) => (st && st.game && st.game.pool) || null;
+  const poolOk = (st) => { const p = poolOf(st); return !p || p.playersLeft > 0; };
+  const fffOk = (st) => { const p = poolOf(st); return !p || p.fffLeft > 0; };
   function eligible(st) { return (st.players || []).filter((p) => !p.played && p.connected && !p.noDevice).length; }
   function disconnectedList(st) {
     const hot = st && st.round && st.round.player ? st.round.player.id : null;
@@ -460,7 +468,7 @@
       case 'pair': case 'unpair': case 'lockJoin': case 'kick': case 'rename': case 'endGame': case 'rules': return true;
       case 'removeDisconnected': return disconnectedList(st).length > 0;
       case 'drawTie': return ph === 'FFF_RESULTS' && !!st.fff && !!st.fff.tie;
-      case 'startFff': return AFTER_ROUND.includes(ph) && eligible(st) > 0;
+      case 'startFff': return AFTER_ROUND.includes(ph) && eligible(st) > 0 && poolOk(st) && fffOk(st);
       case 'closeFff': return ph === 'FFF_QUESTION';
       case 'confirmWinner': {
         const f = st.fff;
@@ -468,7 +476,8 @@
         if (fffChoice) return true;
         return !!f.winnerId && !f.tie;
       }
-      case 'assignPlayer': return AFTER_ROUND.includes(ph) && (st.players || []).length > 0;
+      case 'assignPlayer': return AFTER_ROUND.includes(ph) && (st.players || []).length > 0 && poolOk(st);
+      case 'resetQuestions': return AFTER_ROUND.includes(ph);
       case 'startRound': return ph === 'INTRO_PLAYER';
       case 'showQuestion': return ph === 'Q_READY';
       case 'showAnswer': case 'showAllAnswers': return !!q && (ph === 'Q_SHOWN' || (ph === 'Q_ANSWERS' && q.shownCount < 4));
@@ -503,7 +512,7 @@
     }
     if (ui === 'pickFff') return st.phase === 'FFF_RESULTS';
     if (ui === 'addPlayer') return st.phase !== 'ENDED';
-    if (ui === 'changeSet') return ['LOBBY', 'GAME_OVER', 'WIN'].includes(st.phase);
+    if (ui === 'changeSet') return AFTER_ROUND.includes(st.phase);
     return true;
   }
 
@@ -512,7 +521,9 @@
     const r = st.round;
     const q = r && r.question;
     switch (st.phase) {
-      case 'LOBBY': return eligible(st) > 0 ? ['startFff'] : ['assignPlayer'];
+      case 'LOBBY':
+        if (!poolOk(st)) return ['ui:changeSet'];
+        return eligible(st) > 0 && fffOk(st) ? ['startFff'] : ['assignPlayer'];
       case 'FFF_QUESTION': return ['closeFff'];
       case 'FFF_RESULTS':
         if (allowed('confirmWinner', st)) return ['confirmWinner'];
@@ -532,7 +543,9 @@
         return ['lock'];
       case 'Q_LOCKED': return st.revealing ? null : ['reveal'];
       case 'Q_REVEAL': return ['next'];
-      case 'GAME_OVER': case 'WIN': return eligible(st) > 0 ? ['startFff'] : ['assignPlayer'];
+      case 'GAME_OVER': case 'WIN':
+        if (!poolOk(st)) return ['ui:changeSet'];
+        return eligible(st) > 0 && fffOk(st) ? ['startFff'] : ['assignPlayer'];
       default: return null;
     }
   }
@@ -603,6 +616,7 @@
     else if (view === 'v-ended') renderHist($('ended-hist'), st.history);
     renderRulesBtns(st);
     for (const n of document.querySelectorAll('[data-set-name]')) n.textContent = st.game.setName || '—';
+    renderPool(st);
     const hint = hintFor(st);
     for (const id of ['lobby-hint', 'fff-hint', 'intro-hint', 'q-hint', 'over-hint']) $(id).textContent = hint;
     updateButtons(st);
@@ -629,6 +643,7 @@
     const t = r && r.tips;
     switch (st.phase) {
       case 'LOBBY':
+        if (!poolOk(st)) return 'Pytania z tego zestawu się skończyły – zmień zestaw albo zacznij go od nowa.';
         if (!(st.players || []).length) return 'Pokaż QR lub PIN i poczekaj, aż uczniowie dołączą.';
         return st.history.length ? 'Pogratuluj poprzedniemu graczowi i zaproś salę do kolejnych eliminacji.' : 'Gdy wszyscy dołączą, zablokuj dołączanie i wyjaśnij zasady (możesz je pokazać na projektorze).';
       case 'FFF_QUESTION': return 'Przeczytaj pytanie eliminacyjne i odliczaj na głos ostatnie sekundy.';
@@ -659,7 +674,9 @@
         if (!ok) return note + 'Pociesz gracza – zabiera ' + money(r.winnings.ifWrong) + '. Poproś o brawa.';
         return note + (r.level >= ladder.length ? 'Milion! Poproś salę o owacje.' : 'Pogratuluj! Teraz gra o ' + money(ladder[r.level].amount) + '.');
       }
-      case 'GAME_OVER': case 'WIN': return 'Podziękuj graczowi i poproś o brawa. Potem nowe eliminacje albo wybór gracza.';
+      case 'GAME_OVER': case 'WIN':
+        if (!poolOk(st)) return 'Podziękuj graczowi. Pytania z tego zestawu się skończyły – zmień zestaw albo zacznij go od nowa.';
+        return 'Podziękuj graczowi i poproś o brawa. Potem nowe eliminacje albo wybór gracza.';
       default: return '';
     }
   }
@@ -783,6 +800,24 @@
     renderLeaderboard($('lobby-lb'), $('lobby-lb-list'), st);
     show($('lobby-hist'), st.history.length > 0);
     renderHist($('lobby-hist-list'), st.history);
+  }
+
+  function renderPool(st) {
+    const p = poolOf(st);
+    for (const box of document.querySelectorAll('[data-pool]')) {
+      show(box, !!p);
+      if (!p) continue;
+      const noQ = p.playersLeft < 1;
+      const noF = p.fffLeft < 1;
+      box.querySelector('.pool-text').textContent = noQ ? '' : 'Pytań starczy jeszcze dla ' + p.playersLeft + (p.playersLeft >= 99 ? '+' : '') + ' '
+        + plural(p.playersLeft, 'gracza', 'graczy', 'graczy') + ' · eliminacyjnych zostało: ' + p.fffLeft + ' z ' + p.fffTotal + '.';
+      box.classList.toggle('is-low', !noQ && p.playersLeft === 1);
+      show(box.querySelector('.pool-warn'), noQ || noF);
+      let msg = '';
+      if (noQ) msg = 'Brakuje pytań dla kolejnego gracza: na ' + (p.missing.length === 1 ? 'szczeblu ' : 'szczeblach ') + p.missing.join(', ') + ' wszystkie pytania z tego zestawu już padły. Zmień zestaw albo zacznij zestaw od nowa.';
+      else if (noF) msg = 'Pytania eliminacyjne się skończyły. Zmień zestaw, zacznij zestaw od nowa albo wybierz gracza ręcznie.';
+      box.querySelector('.pool-warn-text').textContent = msg;
+    }
   }
 
   function plural(n, one, few, many) {
