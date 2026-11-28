@@ -149,6 +149,68 @@ function normalizeSet(data) {
   return { name: str(src.name, LIMITS.name), questions, fffQuestions };
 }
 
+// ---------- Pula pytań ----------
+// Każdy szczebel ma stały poziom pytań. Szczebel, którego poziomu nie ma w zestawie, dostaje najbliższy
+// obecny poziom (przy równej odległości niższy), w miarę możliwości taki, któremu zostają zapasowe pytania.
+// Wynik zależy tylko od zestawu i długości drabinki: [null, poziom szczebla 1, …, poziom szczebla N].
+function rungLevels(questions, rungs) {
+  const counts = {};
+  for (const q of questions) counts[q.level] = (counts[q.level] || 0) + 1;
+  const present = Object.keys(counts).map(Number);
+  const out = [null];
+  const demand = {};
+  if (!present.length) { for (let r = 1; r <= rungs; r++) out.push(null); return out; }
+  const absent = [];
+  for (let r = 1; r <= rungs; r++) {
+    const t = levelForRung(r, rungs);
+    if (counts[t]) { out[r] = t; demand[t] = (demand[t] || 0) + 1; } else { out[r] = null; absent.push(r); }
+  }
+  for (const r of absent) {
+    const t = levelForRung(r, rungs);
+    const byDist = present.slice().sort((a, b) => Math.abs(a - t) - Math.abs(b - t) || a - b);
+    const lvl = byDist.find((l) => counts[l] > (demand[l] || 0)) ?? byDist[0];
+    out[r] = lvl;
+    demand[lvl] = (demand[lvl] || 0) + 1;
+  }
+  return out;
+}
+
+// Ilu kolejnych graczy obsłuży zestaw (pełna drabinka bez powtórek) i których szczebli brakuje.
+function poolCapacity(questions, rungs, usedIds) {
+  const used = new Set(usedIds || []);
+  const levels = rungLevels(questions, rungs);
+  const demand = {};
+  for (let r = 1; r <= rungs; r++) if (levels[r] != null) demand[levels[r]] = (demand[levels[r]] || 0) + 1;
+  const free = {};
+  for (const q of questions) if (!used.has(q.id)) free[q.level] = (free[q.level] || 0) + 1;
+  let players = Infinity;
+  for (const [l, k] of Object.entries(demand)) players = Math.min(players, Math.floor((free[l] || 0) / k));
+  if (!Object.keys(demand).length) players = 0;
+  const missing = [];
+  for (let r = 1; r <= rungs; r++) {
+    const l = levels[r];
+    if (l == null || (free[l] || 0) < demand[l]) missing.push(r);
+  }
+  return { players: Math.min(players, 99), missing };
+}
+
+// Stan puli dla prowadzącego (bez treści i identyfikatorów pytań).
+function poolStatus(s) {
+  const cap = poolCapacity(s.questions, s.ladder.length, s.usedQuestions);
+  const current = s.fff ? s.fff.questionId : null;
+  const revealedFff = new Set(s.revealedFff || []);
+  return {
+    playersLeft: cap.players,
+    missing: cap.missing,
+    fffLeft: s.fffQuestions.filter((q) => !revealedFff.has(q.id) && q.id !== current).length,
+    fffTotal: s.fffQuestions.length,
+  };
+}
+
+const MSG_NO_QUESTIONS = (missing) => 'Brakuje pytań na ' + (missing.length === 1 ? 'szczeblu ' : 'szczeblach ') + missing.join(', ')
+  + ' – pytania z tego zestawu już padły. Zmień zestaw albo zacznij zestaw od nowa.';
+const MSG_NO_FFF = 'Pytania eliminacyjne się skończyły. Zmień zestaw, zacznij zestaw od nowa albo wybierz gracza ręcznie.';
+
 // ---------- Imiona ----------
 
 // Znaki niewidoczne: sterujące, formatujące (\p{Cf}) i „puste” litery.
@@ -354,8 +416,26 @@ function createGame(opts = {}) {
     return pick(list);
   }
 
-  // Pula pytań: nieużyte → użyte, ale nieodkryte (np. wymienione) → odkryte (powtórka, ostrzeżenie dla hosta).
+  // Poziom szczebla (stały dla zestawu) i nieużyte pytania z tego poziomu.
+  const levelOfRung = (rung) => rungLevels(s.questions, s.ladder.length)[rung];
+  const freeAt = (level, exceptId) => {
+    const used = new Set(s.usedQuestions);
+    return s.questions.filter((q) => q.level === level && !used.has(q.id) && q.id !== exceptId);
+  };
+  // Ile szczebli od `rung` do końca drabinki korzysta z poziomu `level`.
+  const demandFrom = (rung, level) => {
+    const lv = rungLevels(s.questions, s.ladder.length);
+    let n = 0;
+    for (let r = rung; r < lv.length; r++) if (lv[r] === level) n++;
+    return n;
+  };
+  const pool = () => poolStatus(s);
+
+  // Pytanie dla szczebla: nieużyte z poziomu szczebla. Awaryjnie (pula wyczerpana w trakcie rundy):
+  // nieużyte z najbliższego poziomu → użyte, ale nieodkryte → odkryte (powtórka, ostrzeżenie dla hosta).
   function pickQuestion(rung, currentId) {
+    const own = freeAt(levelOfRung(rung), currentId);
+    if (own.length) return { q: pick(own), repeated: false };
     const target = levelForRung(rung, s.ladder.length);
     const pool = s.questions.filter((q) => q.id !== currentId);
     const used = new Set(s.usedQuestions);
@@ -378,11 +458,10 @@ function createGame(opts = {}) {
     const revealed = new Set(s.revealedFff);
     const unused = list.filter((q) => !used.has(q.id));
     if (unused.length) return pick(unused);
-    const hidden = list.filter((q) => !revealed.has(q.id));
+    const current = s.fff ? s.fff.questionId : null;
+    const hidden = list.filter((q) => !revealed.has(q.id) && q.id !== current);
     if (hidden.length) return pick(hidden);
-    const last = s.usedFff[s.usedFff.length - 1];
-    const others = list.filter((q) => q.id !== last);
-    return pick(others.length ? others : list);
+    return null; // wszystkie pokazane – prowadzący zmienia zestaw albo zaczyna go od nowa
   }
 
   function newRound(player) {
@@ -643,8 +722,10 @@ function createGame(opts = {}) {
 
     startFff() {
       if (!inPhase('LOBBY', 'FFF_RESULTS', 'GAME_OVER', 'WIN')) return fail('WRONG_PHASE');
+      const st = pool();
+      if (st.playersLeft < 1) return fail('NO_QUESTIONS', MSG_NO_QUESTIONS(st.missing));
       const q = pickFff();
-      if (!q) return fail('NO_FFF');
+      if (!q) return fail('NO_FFF', MSG_NO_FFF);
       s.usedFff = s.usedFff.filter((x) => x !== q.id);
       s.usedFff.push(q.id);
       const t0 = now();
@@ -703,6 +784,8 @@ function createGame(opts = {}) {
       if (!inPhase('LOBBY', 'FFF_RESULTS', 'GAME_OVER', 'WIN')) return fail('WRONG_PHASE');
       const p = playerById(a.playerId);
       if (!p) return fail('NO_PLAYER');
+      const st = pool();
+      if (st.playersLeft < 1) return fail('NO_QUESTIONS', MSG_NO_QUESTIONS(st.missing));
       s.showRules = false;
       cancel('fff');
       s.fff = null;
@@ -805,7 +888,28 @@ function createGame(opts = {}) {
 
     replaceQuestion() {
       if (!inPhase(...BEFORE_LOCK)) return fail('WRONG_PHASE');
-      return loadQuestion(); // typy kasowane bez punktów
+      const r = s.round;
+      const level = levelOfRung(r.level);
+      // zapas: po wymianie każdy dalszy szczebel z tego poziomu nadal musi mieć swoje pytanie
+      if (freeAt(level, r.questionId).length < demandFrom(r.level, level)) {
+        return fail('NO_SPARE', 'W zestawie nie ma już innego pytania na ten szczebel.');
+      }
+      const old = r.questionId;
+      const unseen = !r.questionShown;
+      const res = loadQuestion(); // typy kasowane bez punktów
+      // pytanie, którego sala nie widziała, wraca do puli
+      if (!res && unseen && old) s.usedQuestions = s.usedQuestions.filter((x) => x !== old);
+      return res;
+    },
+
+    resetQuestions() {
+      if (!inPhase('LOBBY', 'FFF_RESULTS', 'GAME_OVER', 'WIN')) return fail('WRONG_PHASE');
+      const keep = s.fff ? s.fff.questionId : null;
+      s.usedQuestions = [];
+      s.revealedQuestions = [];
+      s.usedFff = keep ? [keep] : [];
+      s.revealedFff = keep ? [keep] : [];
+      return null;
     },
 
     undo() {
@@ -1174,10 +1278,10 @@ function createGame(opts = {}) {
     setJoinInfo(joinUrl, qr) { s.joinUrl = joinUrl; s.qr = qr; },
     // Zmiana zestawu pytań między graczami (games.changeSet). Gra wraca do lobby z nowym zestawem;
     // uczestnicy, wyniki, ranking typerów i drabinka zostają.
-    canChangeSet: () => !s.revealing && ['LOBBY', 'GAME_OVER', 'WIN'].includes(s.phase),
+    canChangeSet: () => !s.revealing && ['LOBBY', 'FFF_RESULTS', 'GAME_OVER', 'WIN'].includes(s.phase),
     replaceSet(setData) {
       if (s.phase === 'ENDED') return fail('GAME_ENDED');
-      if (s.revealing || !inPhase('LOBBY', 'GAME_OVER', 'WIN')) return fail('WRONG_PHASE', 'Zestaw można zmienić w lobby albo po zakończeniu rundy gracza.');
+      if (s.revealing || !inPhase('LOBBY', 'FFF_RESULTS', 'GAME_OVER', 'WIN')) return fail('WRONG_PHASE', 'Zestaw można zmienić w lobby, po eliminacjach albo po zakończeniu rundy gracza.');
       const set = normalizeSet(setData);
       s.setName = set.name;
       s.questions = set.questions;
@@ -1186,6 +1290,7 @@ function createGame(opts = {}) {
       s.revealedQuestions = [];
       s.usedFff = [];
       s.revealedFff = [];
+      cancel('fff');
       s.round = null;
       s.fff = null;
       s.showRules = false;
@@ -1215,6 +1320,9 @@ module.exports = {
   normalizeLadder,
   normalizeSettings,
   normalizeSet,
+  rungLevels,
+  poolCapacity,
+  poolStatus,
   winningsFor,
   percentOf,
   checkName,

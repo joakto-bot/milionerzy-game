@@ -31,7 +31,7 @@ games.end(gameId)                                   // kończy grę, zdejmuje bl
 games.regenerateHostToken(gameId)                   // → nowy hostToken (stary przestaje działać)
 games.summary(gameId)                               // → { id, pin, status, phase, players, rounds:[...], createdAt } | null
 games.setsFor(gameId)                               // → [{ id, name, questions, fff, current, available, reason }] – zestawy właściciela gry (bez treści pytań)
-games.changeSet(gameId, setId)                      // → { setId, setName }; rzuca .code = 'WRONG_PHASE' | 'SET_NOT_FOUND' | 'SAME_SET' | 'SET_LOCKED' | 'SET_TOO_SMALL'
+games.changeSet(gameId, setId)                      // (LOBBY, FFF_RESULTS, GAME_OVER, WIN) → { setId, setName }; rzuca .code = 'WRONG_PHASE' | 'SET_NOT_FOUND' | 'SAME_SET' | 'SET_LOCKED' | 'SET_TOO_SMALL'
 ```
 Gra trzyma **kopię** zestawu z chwili utworzenia albo zmiany zestawu (edycja zestawu nie zmienia gry na żywo). Prowadzący może między graczami przełączyć grę na inny zestaw tego samego organizatora (`changeSet`); stan widziany przez prowadzącego ma wtedy `game.setName`. Na czas gry `question_sets.locked_by_game_id = gameId`; `end()` zdejmuje blokadę. Po restarcie serwera menedżer wczytuje gry ze `status = 'live'`.
 
@@ -153,9 +153,12 @@ Typy `fx`: `joined {name}`, `fffStart`, `fffAnswer {count}`, `fffResults`, `winn
 | `phoneEnd` | – | podczas telefonu | koniec przed czasem |
 | `denyRequest` | – | gdy jest prośba z tabletu | odrzuca prośbę o koło |
 | `toLobby` | – | `GAME_OVER`, `WIN`, `FFF_RESULTS` | → `LOBBY` |
+| `resetQuestions` | – | `LOBBY`, `FFF_RESULTS`, `GAME_OVER`, `WIN` | wszystkie pytania i eliminacje zestawu wracają do puli (bez zmiany fazy) |
 | `listSets` | – | każda | ack `{ ok, sets: [...] }` – zestawy organizatora do wyboru (nazwa, liczba pytań, czy dostępny) |
-| `changeSet` | `{ setId }` | `LOBBY`, `GAME_OVER`, `WIN` | inny zestaw pytań dla kolejnych graczy → `LOBBY`; uczestnicy, historia i ranking typerów zostają, licznik użytych pytań od zera; blokada zestawu przechodzi na nowy |
+| `changeSet` | `{ setId }` | `LOBBY`, `FFF_RESULTS`, `GAME_OVER`, `WIN` | inny zestaw pytań dla kolejnych graczy → `LOBBY`; uczestnicy, historia i ranking typerów zostają, licznik użytych pytań od zera; blokada zestawu przechodzi na nowy |
 | `endGame` | – | każda | → `ENDED` (wszystkim) |
+
+**Pula pytań (E8).** Każdy szczebel ma stały poziom (`rungLevels`: poziom szczebla, a gdy zestaw go nie ma – najbliższy obecny z zapasem, przy remisie niższy). Pytanie raz załadowane jest zużyte do `resetQuestions`/`changeSet`; wyjątek: wymienione, zanim sala je zobaczyła (`replaceQuestion` w `Q_READY`), wraca do puli. `startFff` i `assignPlayer` odmawiają `NO_QUESTIONS`, gdy pula nie wystarczy na pełną drabinkę kolejnego gracza; `startFff` – `NO_FFF`, gdy nie ma niepokazanego pytania eliminacyjnego; `replaceQuestion` – `NO_SPARE`, gdy wymiana odebrałaby pytanie dalszym szczeblom. Prowadzący dostaje `game.pool = { playersLeft, missing: [szczeble], fffLeft, fffTotal }`. Awaryjnie (pula wyczerpana w trakcie rundy) zostaje stare losowanie z `questionRepeated`. `games.create` i `changeSet` wymagają pytania na każdy szczebel (`SET_TOO_SMALL`).
 
 Zaznaczenie i blokada czyszczą prośbę o koło. Zaznaczenie odpowiedzi usuniętej przez 50:50 → `INVALID`. Koło można użyć raz w grze gracza. Podczas głosowania/telefonu nie można blokować odpowiedzi.
 

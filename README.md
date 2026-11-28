@@ -118,7 +118,9 @@ Szczegóły i porady: [docs/INSTRUKCJA.md](docs/INSTRUKCJA.md).
 
 ## 4. Zestawy pytań
 - W `/admin` → **Zestawy pytań**: nowy zestaw w edytorze, import pliku JSON albo CSV, eksport, „Duplikuj”.
-- Zestaw musi mieć co najmniej **12 pytań** (po jednym na szczebel) i **1 pytanie eliminacyjne**. Więcej pytań na szczebel pozwala wymieniać pytania i grać kilka rund bez powtórek.
+- Zestaw musi mieć co najmniej **12 pytań** (po jednym na szczebel) i **1 pytanie eliminacyjne**.
+- **Pytania się nie powtarzają.** Każdy szczebel bierze pytania ze swojego poziomu trudności, a pytanie, które padło, odpada do końca gry. Zestaw z 3 pytaniami na każdy poziom wystarczy więc dla 3 graczy. Przykładowy zestaw ma po 2 pytania na poziom.
+- Gdy pytań zabraknie, panel prowadzącego pokazuje, na których szczeblach, i proponuje **„Zmień zestaw”** albo **„Zacznij zestaw od nowa”** (wszystkie pytania wracają do puli). Liczba graczy, dla których starczy pytań, jest widoczna w lobby.
 - CSV (separator `;` lub `,`): `typ;poziom;pytanie;A;B;C;D;poprawna;usun5050;notatka`. Szablon można pobrać w panelu.
 - Zestaw używany w trwającej grze jest zablokowany do edycji. Prowadzący może w trakcie gry przełączyć się na inny zestaw organizatora (między graczami).
 
