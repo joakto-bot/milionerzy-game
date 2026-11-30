@@ -915,7 +915,8 @@
     clear(qt);
     if (q) {
       qt.appendChild(el('span', null, q.text));
-      if (q.image) { const img = el('img', 'q-img'); img.src = q.image; img.alt = 'Obrazek do pytania'; qt.appendChild(img); }
+      const qimg = Milion.imageUrl(q.image);
+      if (qimg) { const fr = el('span', 'q-img-frame'); const img = el('img', 'q-img'); img.src = qimg; img.alt = 'Zdjęcie do pytania'; fr.appendChild(img); qt.appendChild(fr); }
     }
 
     const res = r.result;
@@ -938,6 +939,7 @@
       }
       box.className = cls;
       box.querySelector('.lz-text').textContent = q ? q.answers[l] || '' : '';
+      Milion.setAnswerImage(box.querySelector('.lz-in'), q && q.answerImages ? q.answerImages[l] : null, 'Zdjęcie odpowiedzi ' + l);
       box.querySelector('.q-tag').textContent = tag;
     }
 
@@ -949,7 +951,7 @@
     else if (revealed) {
       const ok = res.ok === true;
       sec.classList.add(ok ? 'is-ok' : 'is-bad');
-      const ctext = q && res.correct ? res.correct + ': ' + (q.answers[res.correct] || '') : '';
+      const ctext = q && res.correct ? Milion.answerLabel(q, res.correct) : '';
       stxt.textContent = (ok ? '✓ DOBRZE – ' : '✗ ŹLE – poprawna ') + ctext + (ok ? '' : ' · gracz zabiera ' + money(r.winnings.ifWrong));
     } else stxt.textContent = 'Poprawna odpowiedź ukryta – serwer sprawdzi po ODKRYJ';
     const note = $('q-note');
@@ -1180,7 +1182,7 @@
     const res = r && r.result;
     const q = r && r.question;
     let cor = '';
-    if (res && res.correct && q) cor = 'Poprawna odpowiedź na ostatnie pytanie: ' + res.correct + ': ' + (q.answers[res.correct] || '');
+    if (res && res.correct && q) cor = 'Poprawna odpowiedź na ostatnie pytanie: ' + Milion.answerLabel(q, res.correct);
     $('over-correct').textContent = cor;
     const note = $('over-note');
     show(note, !!(res && res.note));

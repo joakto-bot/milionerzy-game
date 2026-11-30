@@ -181,5 +181,41 @@
     };
   }
 
-  window.Milion = { connect: connect, now: now, store: store, fmt: fmt, qs: qs };
+  // ---------- Zdjęcia w pytaniach ----------
+  // Tylko adresy http(s):// i ścieżki od / (serwer też to sprawdza – tu druga linia obrony).
+  function imageUrl(v) {
+    return typeof v === 'string' && /^(https?:\/\/|\/(?!\/))[^\s"'<>\\]+$/i.test(v) ? v : null;
+  }
+  // Miniatura zdjęcia w polu odpowiedzi (.lz-in): wstawiana za literą, usuwana, gdy zdjęcia nie ma.
+  function setAnswerImage(inner, url, alt) {
+    if (!inner) return;
+    const u = imageUrl(url);
+    let img = null;
+    for (let i = 0; i < inner.children.length; i++) if (inner.children[i].classList.contains('ans-img')) img = inner.children[i];
+    if (!u) {
+      if (img) img.remove();
+      inner.classList.remove('has-img');
+      return;
+    }
+    if (!img) {
+      img = document.createElement('img');
+      img.className = 'ans-img';
+      img.decoding = 'async';
+      img.draggable = false;
+      const letter = inner.querySelector('.lz-letter');
+      if (letter && letter.parentNode === inner) letter.after(img); else inner.prepend(img);
+    }
+    if (img.getAttribute('src') !== u) img.setAttribute('src', u);
+    img.alt = alt || '';
+    inner.classList.add('has-img');
+  }
+  // Treść odpowiedzi do zdań typu „poprawna: B: Kraków” (odpowiedź może być samym zdjęciem).
+  function answerLabel(q, l) {
+    const t = q && q.answers ? q.answers[l] : null;
+    if (t) return l + ': ' + t;
+    if (q && q.answerImages && q.answerImages[l]) return l + ' (zdjęcie)';
+    return l;
+  }
+
+  window.Milion = { connect: connect, now: now, store: store, fmt: fmt, qs: qs, imageUrl: imageUrl, setAnswerImage: setAnswerImage, answerLabel: answerLabel };
 })();

@@ -104,6 +104,10 @@ Kopie trafiają do `/data/backups/` (14 dni). Skopiowanie poza kontener:
 ```bash
 docker compose cp app:/data/backups ./backups
 ```
+Zdjęcia wgrane do pytań są w `/data/uploads/` (ten sam wolumen) – kopia bazy ich nie obejmuje, więc kopiuj je osobno:
+```bash
+docker compose cp app:/data/uploads ./uploads
+```
 
 ## 8. Monitoring
 Dodaj `https://milion.twojadomena.pl/health` do dowolnego darmowego monitora dostępności z powiadomieniem e-mail. Przed lekcją otwórz `/health` i `/play`.
@@ -132,6 +136,7 @@ Bez Dockera (Node 22.13+): patrz [README, sposób B](../README.md#b-laptop-w-sie
 | `PUBLIC_URL` | `http://localhost:3000` | adres w QR i linkach (w `compose.yml` ustawiany z `DOMAIN`) |
 | `PORT` | `3000` | port aplikacji |
 | `DATA_DIR` | `./data` | katalog bazy i kopii |
+| `UPLOADS_DIR` | `<DATA_DIR>/uploads` | zdjęcia do pytań wgrane w panelu |
 | `ADMIN_LOGIN`, `ADMIN_PASSWORD` | – | konto zakładane przy starcie, jeśli nie istnieje |
 | `SECURE_COOKIES` | wg `PUBLIC_URL` | ciasteczko tylko przez HTTPS |
 | `TRUST_PROXY` | `0` (w `compose.yml`: `1`) | ufaj nagłówkom proxy (Caddy) przy ustalaniu IP klienta; bez proxy zostaw `0` |

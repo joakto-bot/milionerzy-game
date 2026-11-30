@@ -126,6 +126,25 @@
   const fffAns = makeAnswers($('fffAnswers'));
   const gAns = makeAnswers($('gAnswers'));
 
+  // Galeria zdjęć odpowiedzi nad pytaniem: kafelek na literę, pokazywany razem z odpowiedzią.
+  const gTiles = {};
+  LETTERS.forEach((L) => {
+    const root = el('figure', 'media g-tile hidden');
+    const frame = el('div', 'media-frame');
+    const mat = el('div', 'media-mat');
+    const img = el('img');
+    img.alt = '';
+    img.decoding = 'async';
+    const badge = el('figcaption', 'g-tile-l', L);
+    const ico = el('span', 'g-tile-ico');
+    mat.appendChild(img);
+    frame.appendChild(mat);
+    root.append(frame, badge, ico);
+    root.addEventListener('animationend', (e) => { if (e.target === root) root.classList.remove('pop'); });
+    $('qGallery').appendChild(root);
+    gTiles[L] = { root, img, ico };
+  });
+
   // ---------- Warstwy ----------
   function showLayer(id) {
     document.querySelectorAll('#stage > .layer').forEach((l) => tog(l, 'on', l.id === id));
@@ -708,8 +727,17 @@
     const phoneOn = showOv && !!phone && (phone.status !== 'done' || !!(phone.answer && phone.answer.letter));
     const tips = r.tips;
     const tipsOn = hasQ && ['Q_LOCKED', 'Q_REVEAL'].includes(ph) && !!(tips && tips.percent && tips.count > 0);
-    const img = q && q.image && /^(https?:\/\/|\/)/.test(q.image) ? q.image : null;
-    const imgOn = !!img && ((showOv && !audOn && !phoneOn) || (ph === 'Q_REVEAL' && !tipsOn));
+    const img = q ? Milion.imageUrl(q.image) : null;
+    const ansImgs = {};
+    let ansImgCount = 0;
+    LETTERS.forEach((Lt) => {
+      const u = q && q.answerImages ? Milion.imageUrl(q.answerImages[Lt]) : null;
+      ansImgs[Lt] = u;
+      if (u) ansImgCount++;
+    });
+    // zdjęcia na środku: gdy pole nie jest zajęte przez nakładkę koła albo „głos sali”
+    const imgOn = hasQ && (!!img || ansImgCount > 0)
+      && ((showOv && !audOn && !phoneOn) || (['Q_LOCKED', 'Q_REVEAL'].includes(ph) && !tipsOn));
 
     // pytanie
     const qText = $('gQText');
@@ -734,6 +762,7 @@
         const txt = q.answers[Lt];
         const shown = txt != null;
         setText(a.text, shown ? txt : '');
+        Milion.setAnswerImage(a.inner, shown ? ansImgs[Lt] : null, 'Zdjęcie odpowiedzi ' + Lt);
         tog(a.root, 'is-hidden', !shown);
         tog(a.root, 'is-gone', removed.includes(Lt));
         const sel = q.selected === Lt;
@@ -785,10 +814,9 @@
     if (aud) renderAudience(aud, q);
     if (phone) renderPhone(phone, prev);
     else if (window.Sfx) Sfx.stop('phoneRing');
-    tog($('qImageBox'), 'hidden', !imgOn);
-    // logo w tle gaśnie, gdy w polu jest nakładka koła, obrazek albo karta końca rundy
+    renderMedia(q, img, ansImgs, ansImgCount, imgOn, sameQ);
+    // logo w tle gaśnie, gdy w polu jest nakładka koła, zdjęcie albo karta końca rundy
     tog(L_GAME, 'logo-off', audOn || tipsOn || phoneOn || imgOn || ph === 'GAME_OVER' || ph === 'WIN');
-    if (img && $('qImage').getAttribute('src') !== img) $('qImage').setAttribute('src', img);
 
     const chip = $('gTips');
     const chipOn = !!tips && hasQ && ['Q_SHOWN', 'Q_ANSWERS', 'Q_SELECTED'].includes(ph) && (tips.open || tips.count > 0) && tips.eligible > 0;
@@ -804,6 +832,43 @@
     if (window.Sfx) {
       if (Q_ACTIVE.includes(ph) && !s.revealing) Sfx.bed(L); else Sfx.stopBed();
     }
+  }
+
+  // Zdjęcie pytania + kafelki zdjęć odpowiedzi (stany jak pola odpowiedzi: zaznaczona, poprawna…).
+  function renderMedia(q, img, ansImgs, count, on, sameQ) {
+    const box = $('qMedia');
+    const wasOn = !box.classList.contains('hidden');
+    tog(box, 'hidden', !on);
+    tog(box, 'has-q', !!img);
+    tog(box, 'has-gal', count > 0);
+    box.dataset.tiles = String(count);
+    tog($('qImageBox'), 'hidden', !img);
+    const qi = $('qImage');
+    if (img && qi.getAttribute('src') !== img) qi.setAttribute('src', img);
+    qi.alt = img ? 'Zdjęcie do pytania' : '';
+    if (!on) return;
+    if (!snap && (!wasOn || !sameQ)) replay(box, 'enter');
+    const result = S && S.round ? S.round.result : null;
+    const removed = (q && q.removed) || [];
+    LETTERS.forEach((L) => {
+      const t = gTiles[L];
+      const u = ansImgs[L];
+      const wasHidden = t.root.classList.contains('hidden');
+      tog(t.root, 'hidden', !u);
+      if (!u) return;
+      if (t.img.getAttribute('src') !== u) t.img.setAttribute('src', u);
+      t.img.alt = 'Zdjęcie odpowiedzi ' + L + (q.answers[L] ? ': ' + q.answers[L] : '');
+      const sel = q.selected === L;
+      let st = '';
+      if (result && result.ok !== undefined && result.ok !== null) {
+        if (result.correct === L) st = 'is-correct';
+        else if (result.ok === false && sel) st = 'is-wrong';
+      } else if (sel) st = q.locked ? 'is-locked' : 'is-selected';
+      ['is-selected', 'is-locked', 'is-correct', 'is-wrong'].forEach((c) => tog(t.root, c, c === st));
+      tog(t.root, 'is-gone', removed.includes(L));
+      setText(t.ico, st === 'is-correct' ? '✓' : st === 'is-wrong' ? '✗' : '');
+      if (!snap && wasHidden && wasOn && sameQ) replay(t.root, 'pop');
+    });
   }
 
   // ---------- ENDED ----------

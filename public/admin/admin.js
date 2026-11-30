@@ -7,6 +7,9 @@
   const LEVELS = 12;
   const LIMITS = { name: 100, question: 300, answer: 120, note: 400 };
   const MAX_FILE = 1.5 * 1024 * 1024;
+  const MAX_UPLOAD = 8 * 1024 * 1024;   // limit serwera na jedno zdjęcie
+  const IMG_MAX_SIDE = 1920;            // większe zdjęcia zmniejszamy przed wysłaniem (projektor ma 1920×1080)
+  const IMG_KEEP_BYTES = 1.5 * 1024 * 1024;
   const DEFAULT_LADDER = [
     [500, false], [1000, true], [2000, false], [5000, false], [10000, false], [20000, false],
     [40000, true], [75000, false], [125000, false], [250000, false], [500000, false], [1000000, false],
@@ -283,7 +286,7 @@
         h('label', { class: 'btn', for: fileInput.id, tabindex: '0', role: 'button', onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } } }, 'Importuj plik .json / .csv'),
         fileInput,
         h('button', { type: 'button', class: 'btn btn--ghost', onclick: downloadTemplate, text: 'Pobierz szablon CSV' }),
-        h('p', { class: 'field__hint', text: 'CSV: separator ; lub , – kolumny typ;poziom;pytanie;A;B;C;D;poprawna;usun5050;notatka. Import pokazuje tylko liczbę pytań.' })),
+        h('p', { class: 'field__hint', text: 'CSV: separator ; lub , – kolumny typ;poziom;pytanie;A;B;C;D;poprawna;usun5050;notatka (opcjonalnie zdjecie;zdjecie_A…zdjecie_D z adresami zdjęć). Import pokazuje tylko liczbę pytań.' })),
       importMsg);
 
     const list = sets.length ? h('ul', { class: 'set-list' }, sets.map(setItem)) :
@@ -446,7 +449,7 @@
     editor.focusEls.set(oid(obj) + ':' + errKey, input);
     return h('div', { class: 'field' + (msgs ? ' has-err' : '') + (opts.class ? ' ' + opts.class : '') },
       h('label', { class: 'field__label' + (opts.letter ? ' field__label--letter' : ''), for: input.id }, opts.letter ? h('span', { class: 'ans-letter', text: label + ':' }) : label),
-      input, err);
+      input, err, opts.extra || null);
   }
 
   // Grupa przycisków-pigułek (radio / checkbox).
@@ -466,6 +469,132 @@
       err);
     if (opts.focusKey) editor.focusEls.set(opts.focusKey, fs.querySelector('input'));
     return fs;
+  }
+
+  // ---------- Zdjęcia ----------
+  function loadImage(file) {
+    if (window.createImageBitmap) return window.createImageBitmap(file);
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+      img.src = url;
+    });
+  }
+  function canvasBlob(canvas, type, quality) {
+    return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+  }
+  // Duże zdjęcie (np. z telefonu) zmniejszamy do 1920 px – szybciej się wgrywa i wczytuje na projektorze.
+  async function prepareImage(file) {
+    if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) throw new Error('Wybierz plik JPG, PNG, GIF albo WebP.');
+    if (file.type === 'image/gif') {
+      if (file.size > MAX_UPLOAD) throw new Error('Animowany GIF jest za duży (najwyżej 8 MB).');
+      return file;
+    }
+    let bmp;
+    try { bmp = await loadImage(file); } catch (e) { throw new Error('Nie udało się odczytać tego zdjęcia.'); }
+    const w = bmp.width; const hgt = bmp.height;
+    const scale = Math.min(1, IMG_MAX_SIDE / Math.max(w, hgt));
+    if (scale === 1 && file.size <= IMG_KEEP_BYTES) { if (bmp.close) bmp.close(); return file; }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(hgt * scale));
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    if (bmp.close) bmp.close();
+    let blob = null;
+    if (file.type === 'image/jpeg') blob = await canvasBlob(canvas, 'image/jpeg', 0.88);
+    else {
+      // PNG/WebP mogą mieć przezroczystość: WebP, a gdy przeglądarka go nie zapisuje – PNG.
+      blob = await canvasBlob(canvas, 'image/webp', 0.9);
+      if (!blob || blob.type !== 'image/webp') blob = await canvasBlob(canvas, 'image/png');
+    }
+    if (!blob || (blob.size >= file.size && file.size <= MAX_UPLOAD)) return file;
+    return blob;
+  }
+
+  async function uploadImage(file) {
+    const blob = await prepareImage(file);
+    if (blob.size > MAX_UPLOAD) throw new Error('Zdjęcie jest za duże (najwyżej 8 MB).');
+    let res;
+    try {
+      res = await fetch('/api/uploads', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': blob.type || 'application/octet-stream' }, body: blob });
+    } catch (e) { throw new Error('Brak połączenia z serwerem.'); }
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (res.status === 401) { me = null; editor = null; showLogin('Sesja wygasła – zaloguj się ponownie.'); throw new Error('Sesja wygasła.'); }
+    if (!res.ok || !data || !data.url) throw new Error((data && data.message) || 'Nie udało się wgrać zdjęcia.');
+    return data.url;
+  }
+
+  // Miejsce na zdjęcie: podgląd + Zmień/Usuń albo przycisk „Dodaj zdjęcie”. Plik można też upuścić.
+  // opts: { get, set, label, compact, focusKey, errs }
+  function imagePicker(obj, opts) {
+    const url = opts.get();
+    const input = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true' });
+    const status = h('span', { class: 'imgpick__status', 'aria-live': 'polite' });
+    const msgs = opts.errs;
+    const err = errNode(msgs);
+    let busy = false;
+    const box = h('div', { class: 'imgpick' + (opts.compact ? ' imgpick--compact' : '') + (url ? ' has-img' : '') + (msgs ? ' has-err' : '') });
+
+    async function take(file) {
+      if (!file || busy) return;
+      busy = true;
+      box.classList.add('is-busy');
+      status.textContent = 'Wgrywanie…';
+      try {
+        const u = await uploadImage(file);
+        if (!editor) return;
+        opts.set(u);
+        markDirty();
+        rerenderCard(obj, opts.focusKey);
+        toast('Dodano zdjęcie.', 'ok');
+      } catch (e) {
+        status.textContent = '';
+        toast(e.message || 'Nie udało się wgrać zdjęcia.', 'bad');
+      } finally {
+        busy = false;
+        box.classList.remove('is-busy');
+      }
+    }
+    const pick = () => input.click();
+    input.addEventListener('change', () => { const f = input.files && input.files[0]; input.value = ''; take(f); });
+    box.addEventListener('dragover', (e) => { e.preventDefault(); box.classList.add('is-drop'); });
+    box.addEventListener('dragleave', () => box.classList.remove('is-drop'));
+    box.addEventListener('drop', (e) => {
+      e.preventDefault(); box.classList.remove('is-drop');
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      take(f);
+    });
+
+    let main;
+    if (url) {
+      const img = h('img', { class: 'imgpick__img', src: url, alt: opts.label + ' – podgląd' });
+      img.addEventListener('error', () => { box.classList.add('is-broken'); status.textContent = 'Nie da się wczytać zdjęcia.'; });
+      const change = h('button', { type: 'button', class: 'btn btn--sm btn--ghost', onclick: pick, text: 'Zmień', 'aria-label': 'Zmień: ' + opts.label });
+      const del = h('button', {
+        type: 'button', class: 'btn btn--sm btn--ghost btn--del', text: 'Usuń', 'aria-label': 'Usuń: ' + opts.label,
+        onclick: () => { opts.set(null); markDirty(); rerenderCard(obj, opts.focusKey); },
+      });
+      if (opts.focusKey) editor.focusEls.set(opts.focusKey, change);
+      main = [h('a', { class: 'imgpick__frame', href: url, target: '_blank', rel: 'noopener', title: 'Otwórz w nowej karcie' }, img),
+        h('div', { class: 'imgpick__tools' }, change, del, status)];
+    } else {
+      const add = h('button', { type: 'button', class: 'btn btn--sm btn--ghost imgpick__add', onclick: pick, 'aria-label': 'Dodaj: ' + opts.label },
+        h('span', { class: 'imgpick__ico', 'aria-hidden': 'true', text: '🖼' }), opts.compact ? 'Zdjęcie' : 'Dodaj zdjęcie');
+      if (opts.focusKey) editor.focusEls.set(opts.focusKey, add);
+      main = [add, opts.compact ? null : h('span', { class: 'imgpick__hint', text: 'albo upuść tu plik (JPG, PNG, GIF, WebP)' }), status];
+    }
+    box.append(input, ...main.filter(Boolean));
+    if (err) box.append(err);
+    return box;
+  }
+
+  function setAnswerImage(q, L, url) {
+    const imgs = Object.assign({}, q.answerImages || {});
+    if (url) imgs[L] = url; else delete imgs[L];
+    if (Object.keys(imgs).length) q.answerImages = imgs; else delete q.answerImages;
   }
 
   function emptyQuestion(level) {
@@ -506,10 +635,21 @@
       lvlErr,
       generalErrs(q),
       edText(q, 'text', 'Treść pytania', { max: LIMITS.question, multiline: true, rows: 2 }),
+      h('div', { class: 'field qcard__img' },
+        h('span', { class: 'field__label', text: 'Zdjęcie do pytania (opcjonalnie – na projektorze na środku, w ramce)' }),
+        imagePicker(q, {
+          label: 'zdjęcie do pytania', focusKey: id + ':image', errs: errFor(q, 'image'),
+          get: () => q.image, set: (u) => { if (u) q.image = u; else delete q.image; },
+        })),
       h('div', { class: 'ans-grid' + (errFor(q, 'answers') ? ' has-err' : '') }, LETTERS.map((L) => edText(q, L, L, {
         max: LIMITS.answer, letter: true, errKey: 'answers.' + L,
         class: q.correct === L ? 'is-correct' : (fifty.includes(L) ? 'is-fifty' : ''),
+        placeholder: q.answerImages && q.answerImages[L] ? 'podpis (opcjonalnie – jest zdjęcie)' : null,
         get: () => q.answers[L], set: (v) => { q.answers[L] = v; },
+        extra: imagePicker(q, {
+          label: 'zdjęcie odpowiedzi ' + L, compact: true, focusKey: id + ':answerImages.' + L, errs: errFor(q, 'answerImages.' + L),
+          get: () => q.answerImages && q.answerImages[L], set: (u) => setAnswerImage(q, L, u),
+        }),
       }))),
       errNode(errFor(q, 'answers')),
       h('div', { class: 'qcard__pills' },
@@ -625,7 +765,7 @@
   }
 
   function removeItem(kind, obj) {
-    const empty = !obj.text && LETTERS.every((L) => !obj.answers[L]);
+    const empty = !obj.text && !obj.image && !obj.answerImages && LETTERS.every((L) => !obj.answers[L]);
     if (!empty && !window.confirm(kind === 'fff' ? 'Usunąć to pytanie eliminacyjne?' : 'Usunąć to pytanie?')) return;
     const arr = editor[kind];
     arr.splice(arr.indexOf(obj), 1);
@@ -738,7 +878,7 @@
     else nameInput.focus({ preventScroll: true });
   }
 
-  const fieldKey = (k) => (k === '_' ? 'text' : k === 'answers' ? 'answers.A' : k);
+  const fieldKey = (k) => (k === '_' ? 'text' : k === 'answers' ? 'answers.A' : k === 'answerImages' ? 'answerImages.A' : k);
 
   function scrollToId(id) {
     const el = document.getElementById(id);

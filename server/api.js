@@ -7,6 +7,7 @@ const auth = require('./auth');
 const setformat = require('./setformat');
 const csv = require('./csv');
 const { createLimiter } = require('./ratelimit');
+const uploads = require('./uploads');
 
 const MAX_IMPORT = 2 * 1024 * 1024;
 
@@ -66,7 +67,8 @@ module.exports = function (app, ctx) {
   const { config, db } = ctx;
   const router = express.Router();
   const loginLimiter = createLimiter({ limit: 5, windowMs: 60 * 1000 });
-  const sweep = setInterval(() => loginLimiter.sweep(), 5 * 60 * 1000);
+  const uploadLimiter = createLimiter({ limit: 120, windowMs: 60 * 1000 });
+  const sweep = setInterval(() => { loginLimiter.sweep(); uploadLimiter.sweep(); }, 5 * 60 * 1000);
   if (sweep.unref) sweep.unref();
 
   const ready = auth.ensureAdmin(ctx).catch((e) => console.error(e));
@@ -138,6 +140,17 @@ module.exports = function (app, ctx) {
     if (name.length > setformat.LIMITS.name) return { error: `Nazwa zestawu: najwyżej ${setformat.LIMITS.name} znaków.` };
     return { name };
   }
+
+  // ---------- Zdjęcia ----------
+  // Ciało zapytania = surowy plik obrazka (PNG, JPEG, GIF, WebP). Odpowiedź: { ok, url }.
+  router.post('/uploads', express.raw({ type: () => true, limit: uploads.MAX_UPLOAD }), (req, res) => {
+    if (!uploadLimiter.take(req.user.id)) return fail(res, 429, 'RATE_LIMIT', 'Za dużo zdjęć naraz – odczekaj chwilę.');
+    if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'BAD_INPUT', 'Plik jest pusty.');
+    const store = ctx.uploads || uploads.createStore(config.uploadsDir);
+    const r = store.save(req.body);
+    if (r.error) return fail(res, 415, 'BAD_TYPE', 'To nie jest obsługiwany obrazek – użyj JPG, PNG, GIF albo WebP.');
+    res.status(201).json({ ok: true, url: r.url });
+  });
 
   // ---------- Zestawy ----------
   router.get('/sets', (req, res) => {
@@ -342,6 +355,9 @@ module.exports = function (app, ctx) {
   // Błędy w /api zawsze w formacie JSON.
   // eslint-disable-next-line no-unused-vars
   router.use((err, req, res, next) => {
+    if (err && err.type === 'entity.too.large' && req.path === '/uploads') {
+      return fail(res, 413, 'TOO_LARGE', `Zdjęcie jest za duże (najwyżej ${Math.round(uploads.MAX_UPLOAD / 1024 / 1024)} MB).`);
+    }
     if (err && (err.type === 'entity.parse.failed' || err.type === 'entity.too.large')) {
       return fail(res, err.type === 'entity.too.large' ? 413 : 400, 'BAD_REQUEST', err.type === 'entity.too.large' ? 'Za dużo danych.' : 'Niepoprawny JSON.');
     }

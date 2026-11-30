@@ -195,6 +195,14 @@ img { max-width: 100%; }
 .lz--dim { background-color: var(--c-frame-dim); }
 .lz--dim .lz-in { background: var(--c-gone); color: var(--c-faint); }
 
+/* Miniatura zdjęcia w polu odpowiedzi (Milion.setAnswerImage) – wysokość ustala każdy ekran */
+.ans-img {
+  flex: 0 0 auto; display: block; width: auto; max-width: 45%; height: 48px;
+  object-fit: contain; background: #0B1650;
+  border: 2px solid var(--c-gold-soft, #E9D29A); box-shadow: 0 2px 8px rgba(0,0,0,.45);
+}
+.lz-in.has-img .lz-text:empty { flex: 1 1 0; }
+
 button.lz { width: 100%; color: inherit; }
 button.lz:not(:disabled):active { transform: scale(.985); }
 button.lz:disabled { cursor: default; }

@@ -104,8 +104,17 @@ function normalizeSettings(input) {
 
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 
-function goodAnswers(a) {
-  return isObj(a) && LETTERS.every((l) => typeof a[l] === 'string' && a[l].trim() !== '');
+// Odpowiedź = tekst albo zdjęcie (albo oba).
+function goodAnswers(a, images) {
+  const img = isObj(images) ? images : {};
+  return isObj(a) && LETTERS.every((l) => typeof a[l] === 'string' && (a[l].trim() !== '' || isImageUrl(img[l])));
+}
+const isImageUrl = (v) => typeof v === 'string' && v.length > 0 && v.length <= LIMITS.image && /^(https?:\/\/|\/(?!\/))/i.test(v);
+function answerImagesOf(images) {
+  if (!isObj(images)) return null;
+  const out = {};
+  for (const l of LETTERS) if (isImageUrl(images[l])) out[l] = images[l];
+  return Object.keys(out).length ? out : null;
 }
 
 // Kopia zestawu: tylko poprawne pytania, z nadanymi id.
@@ -121,7 +130,7 @@ function normalizeSet(data) {
   const answersOf = (a) => Object.fromEntries(LETTERS.map((l) => [l, str(a[l], LIMITS.answer)]));
   const questions = [];
   (Array.isArray(src.questions) ? src.questions : []).forEach((q, i) => {
-    if (!isObj(q) || typeof q.text !== 'string' || !q.text.trim() || !goodAnswers(q.answers) || !LETTERS.includes(q.correct)) return;
+    if (!isObj(q) || typeof q.text !== 'string' || !q.text.trim() || !goodAnswers(q.answers, q.answerImages) || !LETTERS.includes(q.correct)) return;
     let fiftyRemove = null;
     if (Array.isArray(q.fiftyRemove) && q.fiftyRemove.length === 2 && new Set(q.fiftyRemove).size === 2
       && q.fiftyRemove.every((l) => LETTERS.includes(l) && l !== q.correct)) fiftyRemove = q.fiftyRemove.slice();
@@ -131,7 +140,8 @@ function normalizeSet(data) {
       answers: answersOf(q.answers),
       correct: q.correct, fiftyRemove,
       note: typeof q.note === 'string' && q.note.trim() ? str(q.note, LIMITS.note) : null,
-      image: typeof q.image === 'string' && q.image ? str(q.image, LIMITS.image) : null,
+      image: isImageUrl(q.image) ? q.image : null,
+      answerImages: answerImagesOf(q.answerImages),
     });
   });
   const fffQuestions = [];

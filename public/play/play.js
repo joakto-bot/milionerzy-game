@@ -599,6 +599,7 @@
     setText($('q-amount'), step ? money(step.amount) : '');
     setText($('q-player'), 'Gra: ' + r.player.name);
     setText($('q-text'), q.text);
+    setQuestionImage('q-img', q);
 
     const result = r.result;
     const tips = r.tips || { open: false, count: 0, eligible: 0, percent: null, myTip: null };
@@ -631,6 +632,7 @@
       const txt = q.answers[l];
       const removed = q.removed.includes(l);
       setText(b.querySelector('.lz-text'), txt || '');
+      Milion.setAnswerImage(b.querySelector('.lz-in'), txt != null && q.answerImages ? q.answerImages[l] : null, 'Zdjęcie odpowiedzi ' + l);
       const cls = b.classList;
       cls.toggle('is-empty', txt == null);
       cls.toggle('lz--gone', removed);
@@ -723,12 +725,14 @@
     if (seen.voteKey !== key) { seen.voteKey = key; buzz([120, 60, 120]); }
     setView('vote', S.phase);
     setText($('vote-text'), q.text);
+    setQuestionImage('vote-img', q);
     const mine = a.myVote || ui.voteLocal;
     $('vote-answers').querySelectorAll('.p-ans').forEach((b) => {
       const l = b.dataset.letter;
       const removed = q.removed.includes(l);
       const txt = q.answers[l];
       setText(b.querySelector('.lz-text'), txt || '');
+      Milion.setAnswerImage(b.querySelector('.lz-in'), txt != null && q.answerImages ? q.answerImages[l] : null, 'Zdjęcie odpowiedzi ' + l);
       b.classList.toggle('lz--gone', removed);
       b.classList.toggle('lz--selected', mine === l && ui.voteSending !== l);
       b.classList.toggle('is-sending', ui.voteSending === l);
@@ -777,12 +781,14 @@
     v.classList.toggle('is-sent', answered);
     setText($('phone-title'), answered ? 'Dzięki za pomoc, ' + S.me.name + '!' : 'Dzwoni do Ciebie ' + r.player.name + '!');
     setText($('phone-text'), q ? q.text : '');
+    setQuestionImage('phone-img', q);
     const pick = sentAns ? sentAns.letter : ui.phonePick;
     $('phone-answers').querySelectorAll('.p-ans').forEach((b) => {
       const l = b.dataset.letter;
       const txt = q ? q.answers[l] : null;
       const removed = q ? q.removed.includes(l) : false;
       setText(b.querySelector('.lz-text'), txt || '');
+      Milion.setAnswerImage(b.querySelector('.lz-in'), txt != null && q.answerImages ? q.answerImages[l] : null, 'Zdjęcie odpowiedzi ' + l);
       b.classList.toggle('lz--gone', removed);
       b.classList.toggle('is-empty', txt == null);
       b.classList.toggle('lz--selected', pick === l);
@@ -927,6 +933,22 @@
   setInterval(tickNow, 200);
 
   // ---------- Dopasowanie fontu (bez przewijania w trakcie pytania) ----------
+  // Zdjęcie do pytania pod treścią pytania (telefony: typowanie, głosowanie, telefon do przyjaciela).
+  function setQuestionImage(id, q) {
+    const fig = $(id);
+    const u = q ? Milion.imageUrl(q.image) : null;
+    fig.classList.toggle('hidden', !u);
+    const img = fig.querySelector('img');
+    if (u && img.getAttribute('src') !== u) img.setAttribute('src', u);
+  }
+  // Zdjęcia wczytują się po renderze – wtedy jeszcze raz dopasowujemy widok do ekranu.
+  let imgFitTimer = null;
+  document.addEventListener('load', (e) => {
+    if (!e.target || e.target.tagName !== 'IMG') return;
+    clearTimeout(imgFitTimer);
+    imgFitTimer = setTimeout(() => { if (currentView) fit($('v-' + currentView)); }, 30);
+  }, true);
+
   function fit(view) {
     if (!view || !view.classList.contains('view--fit')) return;
     let k = 1;

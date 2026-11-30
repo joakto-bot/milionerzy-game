@@ -132,7 +132,11 @@
 
           <!-- nakładki kół i obrazek pytania -->
           <div class="g-over" id="gOver">
-            <div class="q-image hidden" id="qImageBox"><img id="qImage" alt=""></div>
+            <!-- zdjęcie pytania i zdjęcia odpowiedzi – na środku, w złotych ramkach -->
+            <div class="q-media hidden" id="qMedia">
+              <figure class="media q-image hidden" id="qImageBox"><div class="media-frame"><div class="media-mat"><img id="qImage" alt=""></div></div></figure>
+              <div class="q-gallery" id="qGallery"></div>
+            </div>
             <div class="ov ov-aud frame-box" id="ovAud">
               <div class="ov-head"><span class="ov-title">Pytanie do publiczności</span><span class="ov-clock" id="audClock"></span></div>
               <div class="aud-bars" id="audBars"></div>

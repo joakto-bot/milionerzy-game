@@ -97,11 +97,18 @@ function buildQuestion(s, r, role) {
   if (role !== 'host' && !r.questionShown) return null;
   const shown = Math.max(0, Math.min(4, r.shownCount | 0));
   const answers = {};
-  LETTERS.forEach((l, i) => { answers[l] = role === 'host' || i < shown ? q.answers[l] : null; });
+  const answerImages = {};
+  const imgs = q.answerImages && typeof q.answerImages === 'object' ? q.answerImages : {};
+  LETTERS.forEach((l, i) => {
+    const visible = role === 'host' || i < shown;
+    answers[l] = visible ? q.answers[l] : null;
+    answerImages[l] = visible ? strOrNull(imgs[l]) : null;
+  });
   const out = {
     text: q.text,
     image: strOrNull(q.image),
     answers,
+    answerImages,
     shownCount: shown,
     removed: r.removed.filter((l) => LETTERS.includes(l)),
     selected: letterOrNull(r.selected),

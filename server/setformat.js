@@ -70,18 +70,52 @@ function checkText(errors, path, raw, { label, max, required, keepNewlines }) {
   return s;
 }
 
-function checkAnswers(errors, path, raw) {
+// Adres obrazka: http(s)://… albo ścieżka od / (np. /uploads/… z panelu organizatora).
+const IMAGE_RE = /^(https?:\/\/|\/(?!\/))[^\s"'<>\\]+$/i;
+function checkImage(errors, path, raw, label) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const img = typeof raw === 'string' ? raw.trim() : '';
+  if (!img || img.length > LIMITS.image || !IMAGE_RE.test(img)) {
+    errors.push({ path, message: `${label}: podaj adres http(s):// albo ścieżkę zaczynającą się od /.` });
+    return null;
+  }
+  return img;
+}
+
+// Zdjęcia odpowiedzi: { A: url, C: url } – litery bez zdjęcia pomijamy.
+function checkAnswerImages(errors, path, raw) {
+  const out = {};
+  if (raw === undefined || raw === null || raw === '') return out;
+  if (!isObj(raw)) { errors.push({ path: `${path}.answerImages`, message: 'Zdjęcia odpowiedzi mają niepoprawny format.' }); return out; }
+  for (const l of LETTERS) {
+    const img = checkImage(errors, `${path}.answerImages.${l}`, raw[l], `Zdjęcie odpowiedzi ${l}`);
+    if (img) out[l] = img;
+  }
+  return out;
+}
+
+// images: litery, które mają zdjęcie – wtedy tekst odpowiedzi może zostać pusty.
+function checkAnswers(errors, path, raw, images) {
   const answers = {};
+  const withImage = images || {};
   if (!isObj(raw)) {
+    if (LETTERS.every((l) => withImage[l])) {
+      for (const l of LETTERS) answers[l] = '';
+      return answers;
+    }
     errors.push({ path: `${path}.answers`, message: 'Brak odpowiedzi A–D.' });
     for (const l of LETTERS) answers[l] = '';
     return answers;
   }
   for (const l of LETTERS) {
-    answers[l] = checkText(errors, `${path}.answers.${l}`, raw[l], { label: `Odpowiedź ${l}`, max: LIMITS.answer, required: true });
+    answers[l] = checkText(errors, `${path}.answers.${l}`, raw[l], {
+      label: `Odpowiedź ${l}`, max: LIMITS.answer, required: !withImage[l],
+    });
   }
-  const filled = LETTERS.map((l) => answers[l].toLowerCase()).filter(Boolean);
-  if (new Set(filled).size !== filled.length) {
+  // Powtórzenia: ten sam tekst bez zdjęć albo ten sam tekst i to samo zdjęcie.
+  const keys = LETTERS.map((l) => (answers[l] ? answers[l].toLowerCase() : '') + '\u0000' + (withImage[l] || ''))
+    .filter((k) => k !== '\u0000');
+  if (new Set(keys).size !== keys.length) {
     errors.push({ path: `${path}.answers`, message: 'Odpowiedzi nie mogą się powtarzać.' });
   }
   return answers;
@@ -100,7 +134,8 @@ function normalizeQuestion(raw, path, errors) {
   if (level === null) errors.push({ path: `${path}.level`, message: `Poziom musi być liczbą całkowitą od ${LEVEL_MIN} do ${LEVEL_MAX}.` });
   else q.level = level;
   q.text = checkText(errors, `${path}.text`, raw.text, { label: 'Treść pytania', max: LIMITS.question, required: true });
-  q.answers = checkAnswers(errors, path, raw.answers);
+  const answerImages = checkAnswerImages(errors, path, raw.answerImages);
+  q.answers = checkAnswers(errors, path, raw.answers, answerImages);
 
   const correct = letter(raw.correct);
   if (!correct) errors.push({ path: `${path}.correct`, message: 'Wybierz poprawną odpowiedź (A, B, C lub D).' });
@@ -122,12 +157,9 @@ function normalizeQuestion(raw, path, errors) {
   const note = checkText(errors, `${path}.note`, raw.note, { label: 'Notatka', max: LIMITS.note, keepNewlines: true });
   if (note) q.note = note;
 
-  if (raw.image !== undefined && raw.image !== null && raw.image !== '') {
-    const img = typeof raw.image === 'string' ? raw.image.trim() : '';
-    if (!img || img.length > LIMITS.image || !/^(https?:\/\/|\/)[^\s"'<>]+$/i.test(img)) {
-      errors.push({ path: `${path}.image`, message: 'Obrazek: podaj adres http(s):// albo ścieżkę zaczynającą się od /.' });
-    } else q.image = img;
-  }
+  const image = checkImage(errors, `${path}.image`, raw.image, 'Zdjęcie pytania');
+  if (image) q.image = image;
+  if (Object.keys(answerImages).length) q.answerImages = answerImages;
   return q;
 }
 

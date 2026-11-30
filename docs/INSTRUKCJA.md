@@ -1,7 +1,7 @@
 # Instrukcja prowadzenia lekcji
 
 ## Przed lekcją (organizator, `/admin`)
-1. **Zestawy pytań**: przygotuj zestaw albo użyj przykładowego. Przyda się drugi zestaw, jeśli kolejni gracze mają dostać inne pytania (np. łatwiejsze/trudniejsze albo z innego przedmiotu).
+1. **Zestawy pytań**: przygotuj zestaw albo użyj przykładowego. Do pytania możesz dodać **zdjęcie** (przycisk „Dodaj zdjęcie” pod treścią albo przeciągnij plik) – projektor pokaże je na środku, w złotej ramce. Każda odpowiedź też może mieć zdjęcie (przycisk „Zdjęcie” pod polem odpowiedzi); wtedy podpis jest opcjonalny, a zdjęcia odpowiedzi pojawiają się na projektorze razem z odpowiedziami. Duże zdjęcia z telefonu panel sam zmniejsza. Przyda się drugi zestaw, jeśli kolejni gracze mają dostać inne pytania (np. łatwiejsze/trudniejsze albo z innego przedmiotu).
 2. **Utwórz grę**: wybierz zestaw, sprawdź drabinkę (★ = kwota gwarantowana) i ustawienia kół.
 3. Skopiuj **link prowadzącego** i otwórz go na laptopie prowadzącego. Link jest tajny: kto go ma, steruje grą.
 

@@ -109,7 +109,7 @@
     const res = r && r.result;
     const q = r && r.question;
     $('end-text').textContent = txt;
-    const cor = res && res.correct && q && f && f.reason !== 'win' ? 'Poprawna odpowiedź: ' + res.correct + ': ' + (q.answers[res.correct] || '') : '';
+    const cor = res && res.correct && q && f && f.reason !== 'win' ? 'Poprawna odpowiedź: ' + Milion.answerLabel(q, res.correct) : '';
     $('end-correct').textContent = cor;
     show($('end-correct'), !!cor);
     document.body.classList.toggle('is-win', win);
@@ -161,6 +161,10 @@
       $('q-text').textContent = 'Pytanie ' + r.level + ' za ' + money(step.amount);
       sq.classList.add('s-q--wait');
     }
+    const qimg = q ? Milion.imageUrl(q.image) : null;
+    $('s-qimg').classList.toggle('hidden', !qimg);
+    $('s-play').classList.toggle('has-img', !!qimg);
+    if (qimg && $('s-qimg-img').getAttribute('src') !== qimg) $('s-qimg-img').setAttribute('src', qimg);
     const key = q ? r.level + '|' + q.text : null;
     if (key !== qKey) {
       qKey = key;
@@ -198,6 +202,7 @@
       }
       b.className = cls;
       b.querySelector('.lz-text').textContent = txt || '';
+      Milion.setAnswerImage(b.querySelector('.lz-in'), q && txt != null && q.answerImages ? q.answerImages[l] : null, 'Zdjęcie odpowiedzi ' + l);
       b.disabled = !pick || !!removed || txt == null;
       b.setAttribute('aria-pressed', prop === l ? 'true' : 'false');
     });

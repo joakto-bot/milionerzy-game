@@ -102,6 +102,12 @@ button { touch-action: manipulation; -webkit-user-select: none; user-select: non
 .p-q-text { margin: 0; font-size: calc(22px * var(--k)); font-weight: 700; line-height: 1.22; overflow-wrap: anywhere; }
 
 /* Odpowiedzi – lista pionowa ze złotą szyną */
+/* zdjęcie do pytania (złota ramka) i miniatury w odpowiedziach */
+.p-qimg { margin: 0; display: flex; justify-content: center; }
+.p-qimg-frame { display: inline-flex; max-width: 100%; padding: 3px; background: linear-gradient(155deg, #FFF6D2 0%, #F2B544 28%, #A8721A 55%, #F7D88A 78%, #B8811F 100%); box-shadow: 0 6px 18px rgba(0,0,0,.55), 0 0 14px rgba(242,181,68,.22); }
+.p-qimg-frame img { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(26vh * var(--k)); object-fit: contain; background: #0B1650; }
+.p-ans .ans-img { height: calc(46px * var(--k)); max-width: 40%; }
+.p-grid .p-ans .ans-img { height: calc(38px * var(--k)); }
 .p-answers { display: flex; flex-direction: column; gap: calc(8px * var(--k)); }
 .p-answers > .rail-row { padding: 0 8px; }
 .p-ans { min-height: 56px; transition: background-color var(--t-fast) var(--ease-out), opacity var(--t-med) var(--ease-out); }

@@ -8,6 +8,7 @@ const { Server } = require('socket.io');
 
 const defaultConfig = require('./config');
 const dbModule = require('./db');
+const uploads = require('./uploads');
 
 function optionalRequire(name) {
   try {
@@ -22,7 +23,8 @@ function optionalRequire(name) {
 function createServer(overrides = {}) {
   const config = { ...defaultConfig, ...overrides };
   const db = overrides.db || dbModule.open(config.dbFile);
-  const ctx = { config, db, games: null };
+  if (overrides.dataDir && !overrides.uploadsDir) config.uploadsDir = path.join(config.dataDir, 'uploads');
+  const ctx = { config, db, games: null, uploads: uploads.createStore(config.uploadsDir) };
 
   const app = express();
   if (config.trustProxy) app.set('trust proxy', 1);
@@ -76,6 +78,13 @@ function createServer(overrides = {}) {
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(pub, 'assets', name));
   });
+  // Zdjęcia z pytań: nazwa = skrót treści, więc wolno trzymać je w pamięci podręcznej „na zawsze”.
+  app.get('/uploads/:name', (req, res, next) => {
+    if (!uploads.NAME_RE.test(req.params.name)) return next();
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.sendFile(path.join(ctx.uploads.dir, req.params.name), (err) => { if (err && !res.headersSent) next(); });
+  });
   app.use(express.static(pub, { index: false, maxAge: '1h', setHeaders(res, file) {
     if (/\.(html|js|css)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
   } }));
@@ -87,7 +96,8 @@ function createServer(overrides = {}) {
     console.error(err);
     if (res.headersSent) return;
     if (err.type === 'entity.too.large') {
-      return res.status(413).json({ ok: false, error: 'TOO_LARGE', message: 'Za duży plik lub zapytanie (limit 2 MB).' });
+      const mb = err.limit ? Math.round(err.limit / 1024 / 1024) : 2;
+      return res.status(413).json({ ok: false, error: 'TOO_LARGE', message: `Za duży plik lub zapytanie (limit ${mb} MB).` });
     }
     const status = err.status || (err.type === 'entity.parse.failed' ? 400 : 500);
     res.status(status).json({ ok: false, error: status === 400 ? 'BAD_REQUEST' : 'SERVER_ERROR', message: status === 400 ? 'Niepoprawne dane.' : 'Błąd serwera.' });
