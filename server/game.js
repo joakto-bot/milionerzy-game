@@ -6,7 +6,7 @@ const rules = require('./rules');
 
 const { LETTERS, LIFELINES, LIMITS, DEFAULT_LADDER, DEFAULT_SETTINGS, SETTING_RANGES, BOOL_SETTINGS,
   LADDER_MIN, LADDER_MAX, AMOUNT_MIN, AMOUNT_MAX, CURRENCY_MAX, PLAYER_NAME_MAX, MAX_PLAYERS,
-  LEVEL_MIN, LEVEL_MAX, levelForRung, winningsFor, suspenseMs } = rules;
+  LEVEL_MIN, LEVEL_MAX, PRIZE_LABEL_MAX, isMoneyUnit, levelForRung, winningsFor, suspenseMs } = rules;
 
 const Q_PHASES = ['Q_READY', 'Q_SHOWN', 'Q_ANSWERS', 'Q_SELECTED', 'Q_LOCKED', 'Q_REVEAL'];
 const ROUND_ACTIVE = ['INTRO_PLAYER', ...Q_PHASES];
@@ -68,7 +68,14 @@ const copyLadder = () => DEFAULT_LADDER.map((r) => ({ amount: r.amount, safe: r.
 
 // ---------- Konfiguracja ----------
 
-// Drabinka jak w setformat.validateGameConfig: 3–20 szczebli, kwoty całkowite 1–1e9, rosnące.
+// Tekst nagrody szczebla: jedna linia, bez znaków sterujących; pusty = brak (pokazujemy liczbę).
+function cleanLabel(v) {
+  if (typeof v !== 'string') return '';
+  return v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, PRIZE_LABEL_MAX);
+}
+
+// Drabinka jak w setformat.validateGameConfig: 3–20 szczebli, wartości całkowite 1–1e9, rosnące
+// (to kolejność nagród); opcjonalny `label` – tekst nagrody pokazywany zamiast liczby.
 function normalizeLadder(ladder) {
   if (ladder == null) return copyLadder();
   if (!Array.isArray(ladder) || ladder.length < LADDER_MIN || ladder.length > LADDER_MAX) return null;
@@ -78,7 +85,10 @@ function normalizeLadder(ladder) {
     const amount = Number(r.amount);
     if (!Number.isInteger(amount) || amount < AMOUNT_MIN || amount > AMOUNT_MAX) return null;
     if (out.length && amount <= out[out.length - 1].amount) return null;
-    out.push({ amount, safe: r.safe === true });
+    const step = { amount, safe: r.safe === true };
+    const label = cleanLabel(r.label);
+    if (label) step.label = label;
+    out.push(step);
   }
   return out;
 }
@@ -95,6 +105,7 @@ function normalizeSettings(input) {
   const d = DEFAULT_SETTINGS;
   const out = {};
   out.currency = typeof s.currency === 'string' ? s.currency.trim().slice(0, CURRENCY_MAX) : d.currency;
+  if (isMoneyUnit(out.currency)) out.currency = d.currency; // nagrody to nie pieniądze
   const ll = Array.isArray(s.lifelines) ? s.lifelines : d.lifelines;
   out.lifelines = LIFELINES.filter((x) => ll.includes(x));
   for (const [key, [min, max]] of Object.entries(SETTING_RANGES)) out[key] = num(s[key], d[key], min, max);
@@ -1215,6 +1226,8 @@ function createGame(opts = {}) {
 
 function fromJSON(state, deps = {}) {
   if (!isObj(state) || (state.v !== STATE_VERSION && state.v !== 1)) throw new Error('Nieznany format stanu gry.');
+  // gry zapisane, zanim waluty zostały zakazane: „zł” → „pkt”
+  if (isObj(state.settings) && isMoneyUnit(state.settings.currency)) state = { ...state, settings: { ...state.settings, currency: DEFAULT_SETTINGS.currency } };
   return createGame({ ...deps, state });
 }
 

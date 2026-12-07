@@ -7,6 +7,7 @@
   const LEVELS = 12;
   const LIMITS = { name: 100, question: 300, answer: 120, note: 400 };
   const MAX_FILE = 1.5 * 1024 * 1024;
+  const PRIZE_MAX = 24;                  // tekst nagrody na szczeblu
   const MAX_UPLOAD = 8 * 1024 * 1024;   // limit serwera na jedno zdjęcie
   const IMG_MAX_SIDE = 1920;            // większe zdjęcia zmniejszamy przed wysłaniem (projektor ma 1920×1080)
   const IMG_KEEP_BYTES = 1.5 * 1024 * 1024;
@@ -15,7 +16,7 @@
     [40000, true], [75000, false], [125000, false], [250000, false], [500000, false], [1000000, false],
   ].map(([amount, safe]) => ({ amount, safe }));
   const DEFAULT_SETTINGS = {
-    currency: 'zł', lifelines: ['fifty', 'audience', 'phone'], fffSeconds: 20, fffSingleSeconds: 12, fffRevealMs: 6000,
+    currency: 'pkt', lifelines: ['fifty', 'audience', 'phone'], fffSeconds: 20, fffSingleSeconds: 12, fffRevealMs: 6000,
     audienceSeconds: 20, phoneSeconds: 30, audienceLive: true, revealDelayMs: 2500, suspenseByLevel: true, sounds: true,
   };
   const LIFELINE_NAMES = { fifty: '50:50', audience: 'Pytanie do publiczności', phone: 'Telefon do przyjaciela' };
@@ -28,7 +29,8 @@
 
   const M = window.Milion || {
     store: { get: () => null, set: () => {}, del: () => {} },
-    fmt: { money: (n, c) => String(n) + (c ? ' ' + c : '') },
+    fmt: { money: (n, c) => String(n) + (c ? ' ' + c : ''), prize: (n) => String(n) },
+    isMoneyUnit: () => false,
   };
 
   const $view = document.getElementById('view');
@@ -945,8 +947,16 @@
   function loadGameConfig() {
     const saved = M.store.get('admin:gameConfig');
     const cfg = { ladder: clone(DEFAULT_LADDER), settings: clone(DEFAULT_SETTINGS) };
-    if (saved && Array.isArray(saved.ladder) && saved.ladder.length >= 3) cfg.ladder = saved.ladder.map((s) => ({ amount: Number(s.amount) || 0, safe: !!s.safe }));
+    if (saved && Array.isArray(saved.ladder) && saved.ladder.length >= 3) {
+      cfg.ladder = saved.ladder.map((s) => {
+        const o = { amount: Number(s.amount) || 0, safe: !!s.safe };
+        if (typeof s.label === 'string' && s.label.trim()) o.label = s.label.trim().slice(0, PRIZE_MAX);
+        return o;
+      });
+    }
     if (saved && saved.settings && typeof saved.settings === 'object') Object.assign(cfg.settings, saved.settings);
+    // dawniej domyślnie „zł” – gra jest o punkty, nie o pieniądze
+    if (typeof cfg.settings.currency !== 'string' || M.isMoneyUnit(cfg.settings.currency)) cfg.settings.currency = DEFAULT_SETTINGS.currency;
     return cfg;
   }
 
@@ -982,38 +992,70 @@
       capBox,
       anyReady ? null : h('p', { class: 'warn', text: 'Żaden zestaw nie nadaje się do gry – potrzeba co najmniej 12 pytań i 1 eliminacji.' }));
 
-    // Drabinka
+    // Drabinka. Nagroda na szczeblu: liczba (np. 500 → „500 pkt”) albo dowolny tekst („Szóstka”, „Plusik”).
+    // Gdy choć jeden szczebel ma tekst, każdy szczebel pokazuje swój tekst, a wartości to tylko kolejność (1, 2, 3…).
     const ladderBox = h('div', { class: 'ladder-ed' });
     const ladderMsg = h('div', { 'aria-live': 'polite' });
     const currencyInput = h('input', { type: 'text', maxlength: '10', value: st.currency, list: 'ng-cur', class: 'w-short' });
+    const NUM_RE = /^\d[\d\s ]*$/;
+    const unit = () => currencyInput.value.trim();
+    const textMode = () => cfg.ladder.some((s) => s.label);
+    const rawText = (s) => (s.label ? s.label : (Number.isInteger(s.amount) && s.amount > 0 ? String(s.amount) : ''));
+    const moneyish = (t) => M.isMoneyUnit(String(t).replace(/^[\d\s .,]+/, ''));
+    function prizeText(s) {
+      if (s.label) return s.label;
+      if (!Number.isInteger(s.amount) || s.amount < 1) return '';
+      return M.fmt.money(s.amount, unit());
+    }
+    // drabinka do wysłania: { amount, safe, label? }
+    function effectiveLadder() {
+      if (!textMode()) return cfg.ladder.map((s) => ({ amount: s.amount, safe: !!s.safe }));
+      return cfg.ladder.map((s, i) => ({ amount: i + 1, safe: !!s.safe, label: prizeText(s) }));
+    }
     function renderLadder(focusIdx) {
       const n = cfg.ladder.length;
       const rows = [];
       for (let i = n - 1; i >= 0; i--) {
         const step = cfg.ladder[i];
-        const amt = h('input', { type: 'number', min: '1', step: '1', inputmode: 'numeric', value: String(step.amount), id: uid('amt'), class: 'ladder-ed__amt' });
-        const preview = h('span', { class: 'ladder-ed__prev money', text: M.fmt.money(step.amount, currencyInput.value) });
-        amt.addEventListener('input', () => { step.amount = Number(amt.value); preview.textContent = M.fmt.money(step.amount, currencyInput.value); checkLadder(); });
-        const safe = h('input', { type: 'checkbox', checked: step.safe, id: uid('safe'), 'aria-label': 'Szczebel ' + (i + 1) + ' – kwota gwarantowana' });
+        const amt = h('input', { type: 'text', maxlength: String(PRIZE_MAX), value: rawText(step), id: uid('amt'), class: 'ladder-ed__amt', placeholder: 'np. 500 albo Szóstka', autocomplete: 'off' });
+        const preview = h('span', { class: 'ladder-ed__prev money', text: prizeText(step) });
+        amt.addEventListener('input', () => {
+          const v = amt.value.replace(/\s+/g, ' ').trim();
+          const wasText = textMode();
+          if (NUM_RE.test(v)) { step.amount = Number(v.replace(/[\s ]/g, '')); delete step.label; }
+          else if (!v) { step.amount = null; delete step.label; }
+          else { step.amount = null; step.label = v; }
+          if (wasText !== textMode()) { renderLadder(i); return; }
+          preview.textContent = prizeText(step);
+          checkLadder();
+        });
+        const safe = h('input', { type: 'checkbox', checked: step.safe, id: uid('safe'), 'aria-label': 'Szczebel ' + (i + 1) + ' – nagroda gwarantowana' });
         safe.addEventListener('change', () => { step.safe = safe.checked; row.classList.toggle('is-safe', safe.checked); });
         const del = h('button', { type: 'button', class: 'btn btn--sm btn--ghost btn--icon', 'aria-label': 'Usuń szczebel ' + (i + 1), disabled: n <= 3, text: '✕',
           onclick: () => { cfg.ladder.splice(i, 1); renderLadder(Math.min(i, cfg.ladder.length - 1)); } });
         const row = h('li', { class: 'ladder-ed__row' + (step.safe ? ' is-safe' : '') },
-          h('label', { class: 'ladder-ed__n', for: amt.id }, h('span', { class: 'sr-only', text: 'Kwota szczebla ' }), String(i + 1)),
+          h('label', { class: 'ladder-ed__n', for: amt.id }, h('span', { class: 'sr-only', text: 'Nagroda na szczeblu ' }), String(i + 1)),
           amt, preview,
           h('label', { class: 'ladder-ed__safe', for: safe.id }, safe, h('span', { class: 'ladder-ed__safe-t', 'aria-hidden': 'true', text: 'gwarantowana' })),
           del);
         rows.push(row);
-        if (focusIdx === i) setTimeout(() => amt.focus(), 0);
+        if (focusIdx === i) setTimeout(() => { amt.focus(); const L = amt.value.length; try { amt.setSelectionRange(L, L); } catch (e) { /* nic */ } }, 0);
       }
-      ladderBox.replaceChildren(h('ol', { class: 'ladder-ed__list', reversed: true }, rows));
+      ladderBox.replaceChildren(
+        textMode() ? h('p', { class: 'field__hint ladder-ed__mode', text: 'Nagrody tekstowe: na ekranach pojawi się dokładnie to, co wpiszesz (liczby dostaną jednostkę z pola poniżej).' }) : null,
+        h('ol', { class: 'ladder-ed__list', reversed: true }, rows));
       checkLadder();
     }
     function checkLadder() {
       const bad = [];
+      const text = textMode();
+      if (M.isMoneyUnit(unit())) bad.push('jednostka nie może być walutą (zł, € …) – gra jest o punkty, nie o pieniądze');
       cfg.ladder.forEach((s, i) => {
-        if (!Number.isInteger(s.amount) || s.amount < 1) bad.push('szczebel ' + (i + 1) + ': kwota musi być dodatnią liczbą całkowitą');
-        else if (i > 0 && s.amount <= cfg.ladder[i - 1].amount) bad.push('szczebel ' + (i + 1) + ': kwota musi być większa niż niżej');
+        const where = 'szczebel ' + (i + 1) + ': ';
+        if (s.label) { if (moneyish(s.label)) bad.push(where + 'nagroda nie może być w pieniądzach (wpisz np. pkt)'); return; }
+        if (!Number.isInteger(s.amount) || s.amount < 1) bad.push(where + 'wpisz nagrodę – liczbę albo tekst');
+        else if (s.amount > 1e9) bad.push(where + 'za duża liczba');
+        else if (!text && i > 0 && Number.isInteger(cfg.ladder[i - 1].amount) && s.amount <= cfg.ladder[i - 1].amount) bad.push(where + 'nagroda musi być większa niż niżej');
       });
       updateCapacity();
       ladderMsg.replaceChildren(...(bad.length ? [h('p', { class: 'err', text: 'Popraw drabinkę – ' + bad.join('; ') + '.' })] : []));
@@ -1022,19 +1064,20 @@
     currencyInput.addEventListener('input', () => renderLadder());
     renderLadder();
     const ladderCard = h('section', { class: 'card ng-card', 'aria-labelledby': 'ng-ladder' },
-      h('h2', { class: 'label', id: 'ng-ladder', text: '2. Drabinka' }),
-      h('p', { class: 'field__hint', text: 'Od najwyższej kwoty do najniższej. Kwota gwarantowana zostaje graczowi po błędnej odpowiedzi.' }),
+      h('h2', { class: 'label', id: 'ng-ladder', text: '2. Drabinka nagród' }),
+      h('p', { class: 'field__hint', text: 'Od najwyższej nagrody do najniższej. Wpisz liczbę (np. 500) albo dowolny tekst, np. „Szóstka”, „Plusik”, „Wolne od zadania”. Nagroda gwarantowana zostaje graczowi po błędnej odpowiedzi. Gra jest o punkty – waluty (zł, €) nie są dozwolone.' }),
       ladderBox, ladderMsg,
       h('div', { class: 'tools__row' },
         h('button', { type: 'button', class: 'btn btn--sm', text: '+ Dodaj szczebel na górze', onclick: () => {
           if (cfg.ladder.length >= 20) { toast('Najwyżej 20 szczebli.', 'bad'); return; }
           const last = cfg.ladder[cfg.ladder.length - 1];
-          cfg.ladder.push({ amount: last ? last.amount * 2 : 500, safe: false });
+          if (textMode()) cfg.ladder.push({ amount: null, label: 'Nowa nagroda', safe: false });
+          else cfg.ladder.push({ amount: last && Number.isInteger(last.amount) ? last.amount * 2 : 500, safe: false });
           renderLadder(cfg.ladder.length - 1);
         } }),
         h('button', { type: 'button', class: 'btn btn--sm btn--ghost', text: 'Przywróć domyślną', onclick: () => { cfg.ladder = clone(DEFAULT_LADDER); renderLadder(); } })),
-      h('datalist', { id: 'ng-cur' }, h('option', { value: 'zł' }), h('option', { value: 'pkt' }), h('option', { value: '€' })),
-      field('Waluta / jednostka', currencyInput, { class: 'w-short-field' }));
+      h('datalist', { id: 'ng-cur' }, h('option', { value: 'pkt' }), h('option', { value: 'punktów' }), h('option', { value: 'gwiazdek' }), h('option', { value: '⭐' })),
+      field('Jednostka punktów (dla nagród liczbowych)', currencyInput, { class: 'w-short-field', hint: 'np. pkt – albo zostaw puste.' }));
 
     // Ustawienia
     const lifeInputs = {};
@@ -1065,7 +1108,7 @@
         field('Telefon do przyjaciela (s)', phoneIn),
         field('Suspens przed wynikiem (s)', revealIn, { hint: 'Pauza między „Odkryj” a pokazaniem wyniku.' })),
       h('div', { class: 'checks' },
-        h('label', { class: 'check' }, suspenseCb, h('span', null, 'Suspens rośnie z kwotą', h('span', { class: 'check__hint', text: ' – krócej na początku drabinki, dłużej przy najwyższych kwotach' }))),
+        h('label', { class: 'check' }, suspenseCb, h('span', null, 'Suspens rośnie ze szczeblem', h('span', { class: 'check__hint', text: ' – krócej na początku drabinki, dłużej przy najwyższych nagrodach' }))),
         h('label', { class: 'check' }, liveCb, h('span', { text: 'Słupki publiczności rosną na żywo na projektorze' })),
         h('label', { class: 'check' }, soundCb, h('span', { text: 'Dźwięki na projektorze' }))));
 
@@ -1091,8 +1134,8 @@
           audienceLive: liveCb.checked,
           sounds: soundCb.checked,
         };
-        const ladder = cfg.ladder.map((s) => ({ amount: s.amount, safe: !!s.safe }));
-        M.store.set('admin:gameConfig', { ladder, settings });
+        const ladder = effectiveLadder();
+        M.store.set('admin:gameConfig', { ladder: cfg.ladder.map((s) => (s.label ? { amount: s.amount, safe: !!s.safe, label: s.label } : { amount: s.amount, safe: !!s.safe })), settings });
         submit.disabled = true; submit.textContent = 'Tworzę grę…';
         const res = await api('POST', '/api/games', { setId: setSel.value, ladder, settings });
         submit.disabled = false; submit.textContent = 'Utwórz grę';
@@ -1259,7 +1302,7 @@
           const usedText = Array.isArray(used) ? used.map((k) => LIFELINE_NAMES[k] || k).join(', ')
             : (used && typeof used === 'object' ? Object.keys(used).filter((k) => used[k] === 'used').map((k) => LIFELINE_NAMES[k] || k).join(', ') : '');
           return h('tr', null, h('td', { text: String(i + 1) }), h('td', { text: name }),
-            h('td', { class: 'money', text: amount !== undefined && amount !== null ? M.fmt.money(amount, g.currency || '') : '—' }),
+            h('td', { class: 'money', text: amount !== undefined && amount !== null ? M.fmt.prize(amount, { ladder: g.ladder || [], currency: g.currency || '' }) : '—' }),
             h('td', { text: REASONS[reason] || reason || (rd.level ? 'szczebel ' + rd.level : '—') }),
             h('td', { text: usedText || '—' }));
         })))) : h('p', { class: 'muted', text: 'Nie rozegrano jeszcze żadnej rundy.' })));

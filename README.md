@@ -1,6 +1,6 @@
 # Droga do Miliona
 
-Klasowy teleturniej z drabinką do miliona, kołami ratunkowymi i kwotami gwarantowanymi. Działa w przeglądarce: nie trzeba niczego instalować na telefonach ani tabletach.
+Klasowy teleturniej z drabinką do miliona, kołami ratunkowymi i nagrodami gwarantowanymi. Gra jest o punkty albo wpisane nagrody (np. „Szóstka”, „Plusik”), nie o prawdziwe pieniądze. Działa w przeglądarce: nie trzeba niczego instalować na telefonach ani tabletach.
 
 | Kto | Urządzenie | Adres |
 |---|---|---|

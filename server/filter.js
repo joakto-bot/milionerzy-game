@@ -38,7 +38,9 @@ function buildGame(s, role) {
     pin: s.pin,
     joinUrl: s.joinUrl,
     currency: String(s.settings.currency),
-    ladder: s.ladder.map((r) => ({ amount: r.amount, safe: bool(r.safe) })),
+    ladder: s.ladder.map((r) => (typeof r.label === 'string' && r.label
+      ? { amount: r.amount, safe: bool(r.safe), label: r.label }
+      : { amount: r.amount, safe: bool(r.safe) })),
     lifelines: s.settings.lifelines.slice(),
     settings: pickSettings(s.settings),
     joinLocked: bool(s.joinLocked),

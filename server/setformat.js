@@ -7,7 +7,7 @@
 const {
   LETTERS, LEVEL_MIN, LEVEL_MAX, LIMITS, MIN_QUESTIONS, MIN_FFF, LIFELINES,
   DEFAULT_LADDER, DEFAULT_SETTINGS, LADDER_MIN, LADDER_MAX, AMOUNT_MIN, AMOUNT_MAX,
-  SETTING_RANGES, BOOL_SETTINGS, CURRENCY_MAX,
+  SETTING_RANGES, BOOL_SETTINGS, CURRENCY_MAX, PRIZE_LABEL_MAX, isMoneyUnit,
 } = require('./rules');
 
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
@@ -259,11 +259,20 @@ function validateGameConfig(input = {}) {
         const path = `ladder[${i}]`;
         if (!isObj(s)) { errors.push({ path, message: `Szczebel ${i + 1}: niepoprawny format.` }); return; }
         const amount = intIn(s.amount, AMOUNT_MIN, AMOUNT_MAX);
-        if (amount === null) { errors.push({ path: `${path}.amount`, message: `Szczebel ${i + 1}: kwota musi być liczbą całkowitą od ${AMOUNT_MIN} do 1 000 000 000.` }); return; }
+        if (amount === null) { errors.push({ path: `${path}.amount`, message: `Szczebel ${i + 1}: wartość nagrody musi być liczbą całkowitą od ${AMOUNT_MIN} do 1 000 000 000.` }); return; }
         if (ladder.length && amount <= ladder[ladder.length - 1].amount) {
-          errors.push({ path: `${path}.amount`, message: `Szczebel ${i + 1}: kwota musi być większa niż na szczeblu niżej.` });
+          errors.push({ path: `${path}.amount`, message: `Szczebel ${i + 1}: nagroda musi być większa niż na szczeblu niżej.` });
         }
-        ladder.push({ amount, safe: s.safe === true });
+        const step = { amount, safe: s.safe === true };
+        if (s.label !== undefined && s.label !== null && s.label !== '') {
+          const label = typeof s.label === 'string' ? cleanText(s.label) : null;
+          if (label === null || label.length > PRIZE_LABEL_MAX) {
+            errors.push({ path: `${path}.label`, message: `Szczebel ${i + 1}: nagroda – najwyżej ${PRIZE_LABEL_MAX} znaków.` });
+          } else if (label && isMoneyUnit(label.replace(/^[\d\s.,]+/, ''))) {
+            errors.push({ path: `${path}.label`, message: `Szczebel ${i + 1}: nagroda nie może być w pieniądzach – użyj np. „pkt”.` });
+          } else if (label) step.label = label;
+        }
+        ladder.push(step);
       });
     }
   }
@@ -275,7 +284,8 @@ function validateGameConfig(input = {}) {
   const settings = { ...DEFAULT_SETTINGS, lifelines: DEFAULT_SETTINGS.lifelines.slice() };
   if (src.currency !== undefined) {
     const c = cleanText(src.currency);
-    if (c === null || c.length > CURRENCY_MAX) errors.push({ path: 'settings.currency', message: `Waluta: najwyżej ${CURRENCY_MAX} znaków.` });
+    if (c === null || c.length > CURRENCY_MAX) errors.push({ path: 'settings.currency', message: `Jednostka: najwyżej ${CURRENCY_MAX} znaków.` });
+    else if (isMoneyUnit(c)) errors.push({ path: 'settings.currency', message: 'Jednostka nie może być walutą (zł, €…) – gra jest o punkty, nie o pieniądze. Użyj np. „pkt”.' });
     else settings.currency = c;
   }
   if (src.lifelines !== undefined) {

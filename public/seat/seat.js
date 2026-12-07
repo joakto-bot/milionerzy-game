@@ -28,7 +28,7 @@
   let endedTimer = null;
   let sending = null;        // litera propozycji wysłanej, a jeszcze niepotwierdzonej (natychmiastowa reakcja)
 
-  function money(n) { return Milion.fmt.money(n, S && S.game ? S.game.currency : 'zł'); }
+  function money(n) { return Milion.fmt.prize(n, S && S.game); }
 
   function say(msg, ms) {
     flash = msg;
@@ -100,12 +100,13 @@
     const f = r && r.final;
     const win = st.phase === 'WIN';
     $('end-label').textContent = win ? 'Wygrana!' : 'Koniec gry';
-    $('end-title').textContent = (r ? r.player.name + ', w' : 'W') + 'ygrywasz';
-    $('end-amount').textContent = f ? money(f.amount) : '';
+    const zero = !!f && !f.amount;
+    $('end-title').textContent = zero ? (r ? r.player.name + ', brawa za odwagę!' : 'Brawa za odwagę!') : (r ? r.player.name + ', w' : 'W') + 'ygrywasz';
+    $('end-amount').textContent = f && !zero ? money(f.amount) : '';
     let txt = '';
     if (f && f.reason === 'win') txt = 'Gratulacje! Doszedłeś do samego końca drogi.';
     else if (f && f.reason === 'walkAway') txt = 'Rezygnujesz z dalszej gry i zabierasz to, co już masz.';
-    else if (f) txt = 'Tym razem odpowiedź była błędna, ale kwota gwarantowana zostaje Twoja.';
+    else if (f) txt = 'Tym razem odpowiedź była błędna, ale nagroda gwarantowana zostaje Twoja.';
     const res = r && r.result;
     const q = r && r.question;
     $('end-text').textContent = txt;
@@ -146,7 +147,7 @@
       $('lst-' + k).className = 's-life-st' + (req ? ' is-req' : '');
     }
 
-    // Kwoty
+    // Nagrody
     $('amt-for').textContent = money(r.winnings.playingFor);
     $('amt-cur').textContent = money(r.winnings.current);
     $('amt-wrong').textContent = money(r.winnings.ifWrong);

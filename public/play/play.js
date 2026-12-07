@@ -52,7 +52,7 @@
       navigator.vibrate(pattern);
     } catch (e) { /* brak wibracji */ }
   }
-  function money(n) { return M.fmt.money(n, (S && S.game && S.game.currency) || 'zł'); }
+  function money(n) { return M.fmt.prize(n, S && S.game); }
   function secs(ms) { return (ms / 1000).toFixed(2).replace('.', ',') + ' s'; }
   function left(deadline) { return Math.max(0, deadline - M.now()); }
   function errText(ack, fallback) {
@@ -284,7 +284,7 @@
 
   const HINTS = [
     'Eliminacje: dotykaj odpowiedzi po kolei i wyślij. Wygrywa najszybszy z dobrą kolejnością.',
-    'Zwycięzca eliminacji siada na gorącym fotelu i gra na tablecie o milion.',
+    'Zwycięzca eliminacji siada na gorącym fotelu i gra na tablecie o najwyższą nagrodę z drabinki.',
     'Typuj odpowiedź, zanim gracz zaznaczy swoją – za trafienie dostajesz punkty, a najlepsi typerzy trafią na ekran.',
     'Przy kole „Pytanie do publiczności” Twój głos naprawdę pomaga graczowi.',
     'Gracz może do Ciebie „zadzwonić” – wtedy telefon zawibruje i pokaże pytanie.',
@@ -547,7 +547,7 @@
       ico: 'trophy', win: true,
       kicker: fromFff ? 'Gratulacje, ' + S.me.name + '!' : S.me.name + ', to Twoja kolej!',
       title: fromFff ? 'Wygrałeś eliminacje!' : 'Siadasz na gorącym fotelu!',
-      text: fromFff ? 'Podejdź do tabletu – siadasz na gorącym fotelu.' : 'Podejdź do tabletu – grasz o milion.',
+      text: fromFff ? 'Podejdź do tabletu – siadasz na gorącym fotelu.' : 'Podejdź do tabletu – grasz o najwyższą nagrodę.',
       sub: 'Na tablecie zaznaczasz odpowiedzi i prosisz o koła ratunkowe.',
     });
   }
@@ -851,8 +851,8 @@
     const win = S.phase === 'WIN';
     const zero = !win && amount === 0;
     setIcon($('final-ico'), win ? 'star' : 'trophy');
-    setText($('final-kicker'), win ? 'Milion!' : fin && fin.reason === 'walkAway' ? 'Gracz rezygnuje' : 'Koniec gry gracza');
-    // Przy 0 zł bez wielkiego „0 zł” – liczy się, jak daleko doszedł
+    setText($('final-kicker'), win ? 'Cała drabinka!' : fin && fin.reason === 'walkAway' ? 'Gracz rezygnuje' : 'Koniec gry gracza');
+    // Przy zerze bez wielkiego „0 pkt” – liczy się, jak daleko doszedł
     setText($('final-title'), !r ? '' : zero ? (mePlays ? 'Brawa za odwagę!' : 'Brawa dla: ' + r.player.name) : (mePlays ? 'Wygrywasz' : r.player.name + ' wygrywa'));
     setText($('final-amount'), zero ? '' : money(amount));
     show($('final-amount'), !zero);
@@ -887,7 +887,7 @@
     const ol = $('end-hist');
     ol.textContent = '';
     const hist = S.history || [];
-    const why = { walkAway: 'rezygnacja', win: 'milion!' };
+    const why = { walkAway: 'rezygnacja', win: 'cała drabinka!' };
     hist.forEach((h, i) => {
       ol.append(li((i + 1) + '.', h.name + (why[h.reason] ? ' – ' + why[h.reason] : ''), money(h.amount)));
     });

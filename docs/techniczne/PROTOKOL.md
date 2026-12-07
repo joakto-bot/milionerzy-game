@@ -72,8 +72,9 @@ Zestaw w bazie (`question_sets.data_json`) i w imporcie/eksporcie JSON:
 ```jsonc
 {
   "ladder": [ { "amount": 500, "safe": false }, { "amount": 1000, "safe": true }, … ],   // domyślnie 12 szczebli z PLAN.md
+  // nagrody tekstowe: { "amount": 1, "label": "Plusik" }, { "amount": 2, "label": "Szóstka", "safe": true }, …
   "settings": {
-    "currency": "zł",
+    "currency": "pkt",           // jednostka nagród liczbowych; waluty (zł, PLN, €, $ …) są odrzucane
     "lifelines": ["fifty", "audience", "phone"],
     "fffSeconds": 20,
     "audienceSeconds": 20,
@@ -84,6 +85,8 @@ Zestaw w bazie (`question_sets.data_json`) i w imporcie/eksporcie JSON:
   }
 }
 ```
+
+**Nagrody to punkty, nie pieniądze.** `amount` (liczba całkowita, rosnąca) służy tylko do logiki gry: kolejność, wygrana, historia. Ekrany pokazują `label` szczebla (1–24 znaki, np. „Szóstka”), a bez niego liczbę z jednostką `currency` (domyślnie `pkt`). Panel organizatora przy nagrodach tekstowych wysyła `amount = 1, 2, 3…`. Serwer odrzuca walutę w `currency` (błąd w `settings.currency`) i w tekście szczebla (np. „100 zł” → błąd w `ladder[i].label`). Gry zapisane wcześniej ze „zł” po wczytaniu pokazują „pkt”.
 
 ## 4. Socket.IO – połączenie
 
@@ -174,8 +177,8 @@ Fazy: `PAIRING` (tylko niesparowane urządzenie), `LOBBY`, `FFF_QUESTION`, `FFF_
   "game": {
     "id": "g_…", "pin": "482193", "joinUrl": "https://…/play?pin=482193",
     "qr": "data:image/svg+xml;base64,…",   // QR do joinUrl – tylko host i screen, tylko w LOBBY
-    "currency": "zł",
-    "ladder": [ { "amount": 500, "safe": false }, … ],
+    "currency": "pkt",
+    "ladder": [ { "amount": 500, "safe": false }, … ],   // szczebel może mieć "label" – tekst nagrody
     "lifelines": ["fifty", "audience", "phone"],
     "settings": { … },               // rozdz. 3
     "joinLocked": false

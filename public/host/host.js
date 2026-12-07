@@ -9,7 +9,7 @@
   const AFTER_ROUND = ['LOBBY', 'FFF_RESULTS', 'GAME_OVER', 'WIN'];
   const LIFE_NAMES = { fifty: '50:50', audience: 'pytanie do publiczności', phone: 'telefon do przyjaciela' };
   const LIFE_ST = { available: 'dostępne', active: 'trwa', used: 'użyte', disabled: 'wyłączone' };
-  const REASONS = { wrong: 'Błędna odpowiedź – zabiera kwotę gwarantowaną.', walkAway: 'Rezygnacja – zabiera bieżącą kwotę.', win: 'Wygrana główna!' };
+  const REASONS = { wrong: 'Błędna odpowiedź – zostaje nagroda gwarantowana.', walkAway: 'Rezygnacja – zostaje bieżąca nagroda.', win: 'Wygrana główna!' };
   const REASON_SHORT = { wrong: 'błąd', walkAway: 'rezygnacja', win: 'wygrana' };
 
   const $ = (id) => document.getElementById(id);
@@ -196,7 +196,7 @@
     return ack;
   }
 
-  function money(n) { return Milion.fmt.money(n, S && S.game ? S.game.currency : 'zł'); }
+  function money(n) { return Milion.fmt.prize(n, S && S.game); }
   function playerById(id) { return (S && S.players || []).find((p) => p.id === id) || null; }
   function hotSeatId() { return S && S.round && S.round.player ? S.round.player.id : null; }
 
@@ -657,7 +657,7 @@
         const ok = r.result && r.result.ok;
         const note = r.result && r.result.note ? 'Przeczytaj ciekawostkę. ' : '';
         if (!ok) return note + 'Pociesz gracza – zabiera ' + money(r.winnings.ifWrong) + '. Poproś o brawa.';
-        return note + (r.level >= ladder.length ? 'Milion! Poproś salę o owacje.' : 'Pogratuluj! Teraz gra o ' + money(ladder[r.level].amount) + '.');
+        return note + (r.level >= ladder.length ? 'Cała drabinka! Poproś salę o owacje.' : 'Pogratuluj! Teraz gra o ' + money(ladder[r.level].amount) + '.');
       }
       case 'GAME_OVER': case 'WIN': return 'Podziękuj graczowi i poproś o brawa. Potem nowe eliminacje albo wybór gracza.';
       default: return '';
@@ -1176,7 +1176,7 @@
     const win = st.phase === 'WIN';
     $('over-label').textContent = win ? 'Wygrana!' : 'Koniec rundy';
     $('over-name').textContent = r ? r.player.name : '';
-    // kwota z winnings.current (w GAME_OVER/WIN = final.amount)
+    // nagroda z winnings.current (w GAME_OVER/WIN = final.amount)
     $('over-amount').textContent = r ? money(r.winnings.current) : '';
     $('over-reason').textContent = f ? (REASONS[f.reason] || '') + (f.reason !== 'win' ? ' Ostatnie pytanie: nr ' + r.level + '.' : '') : '';
     const res = r && r.result;
@@ -1263,7 +1263,7 @@
       if (fx.type === 'tieDraw') {
         const w = (fx.candidates || []).find((c) => c.id === fx.winnerId);
         toast('Wylosowano: ' + (w ? w.name : '?') + '. Poczekaj na losowanie na projektorze i zatwierdź.', 'ok');
-      } else if (fx.type === 'safeReached') toast('Kwota gwarantowana: ' + money(fx.amount) + '!', 'ok');
+      } else if (fx.type === 'safeReached') toast('Nagroda gwarantowana: ' + money(fx.amount) + '!', 'ok');
       else if (fx.type === 'lifelineRequest') toast('Gracz prosi o koło: ' + (LIFE_NAMES[fx.lifeline] || fx.lifeline), 'warn');
       else if (fx.type === 'phoneAnswered') toast('Przyjaciel odpowiedział.', 'ok');
     },

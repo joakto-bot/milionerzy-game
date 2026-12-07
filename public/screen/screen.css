@@ -260,7 +260,7 @@ body.show-ui .start-show.is-done.can-fs { opacity: .8 !important; pointer-events
 .g-plate { padding: var(--frame-w); }
 .g-plate .lz-in { position: relative; inset: auto; height: 100%; justify-content: center; gap: 26px; padding: 0 40px; }
 .g-plate-lbl { font-size: 32px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--c-muted); white-space: nowrap; }
-.g-plate-amt { text-shadow: 0 2px 4px rgba(0,0,0,.6), 0 0 18px rgba(242,181,68,.3); font-size: 88px; font-weight: 700; color: var(--c-gold); line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.g-plate-amt { text-shadow: 0 2px 4px rgba(0,0,0,.6), 0 0 18px rgba(242,181,68,.3); font-size: calc(88px * var(--fit, 1)); font-weight: 700; color: var(--c-gold); line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .g-plate.bump { animation: plate-bump 700ms var(--ease-out); }
 #L-game.no-head .g-head { opacity: 0; }
 #L-game.no-plate .g-plate { opacity: 0; transform: translateY(-20px); }
@@ -277,7 +277,7 @@ body.show-ui .start-show.is-done.can-fs { opacity: .8 !important; pointer-events
 
 .ready-no { font-size: 70px; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: #fff; }
 .ready-amt .za { font-size: .5em; color: var(--c-gold-soft); margin-right: .15em; }
-.ready-amt { margin-top: 8px; font-size: 156px; font-weight: 700; line-height: 1.05; color: var(--c-gold); font-variant-numeric: tabular-nums; text-shadow: 0 4px 12px rgba(0,0,0,.6), 0 0 40px rgba(242,181,68,.35); }
+.ready-amt { margin-top: 8px; font-size: calc(156px * var(--fit, 1)); font-weight: 700; line-height: 1.05; color: var(--c-gold); font-variant-numeric: tabular-nums; text-shadow: 0 4px 12px rgba(0,0,0,.6), 0 0 40px rgba(242,181,68,.35); }
 .ready-safe { margin-top: 16px; font-size: 40px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--c-gold-soft); }
 .ready-note { margin-top: 18px; font-size: 34px; color: var(--c-muted); }
 .ready-card.play .ready-no { animation: rise-in 500ms var(--ease-out) both; }
@@ -299,9 +299,9 @@ body.show-ui .start-show.is-done.can-fs { opacity: .8 !important; pointer-events
 .final-card .final-main > * { max-width: 100%; }
 .final-name { max-width: 100%; font-size: 1em; font-weight: 700; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 3px 10px rgba(0,0,0,.6); }
 .final-wins { font-size: .4em; font-weight: 600; letter-spacing: .3em; text-transform: uppercase; color: var(--c-muted); margin: .1em 0 .05em; }
-.final-amt { font-size: 1.5em; font-weight: 700; line-height: 1.05; color: var(--c-gold); font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 4px 12px rgba(0,0,0,.6), 0 0 50px rgba(242,181,68,.45); }
+.final-amt { font-size: calc(1.5em * var(--fit, 1)); font-weight: 700; line-height: 1.05; color: var(--c-gold); font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 4px 12px rgba(0,0,0,.6), 0 0 50px rgba(242,181,68,.45); }
 .final-reason { margin-top: .3em; font-size: .4em; font-weight: 600; color: var(--c-text-2); max-width: 100%; }
-.final-card.win .final-amt { font-size: 1.75em; background: linear-gradient(180deg, #FFF3C4 0%, #F2B544 55%, #C98A1A 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 4px 10px rgba(0,0,0,.6)) drop-shadow(0 0 30px rgba(242,181,68,.5)); }
+.final-card.win .final-amt { font-size: calc(1.75em * var(--fit, 1)); background: linear-gradient(180deg, #FFF3C4 0%, #F2B544 55%, #C98A1A 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 4px 10px rgba(0,0,0,.6)) drop-shadow(0 0 30px rgba(242,181,68,.5)); }
 .final-card.play .final-name { animation: rise-in 600ms var(--ease-out) both; }
 .final-card.play .final-wins { animation: fade-in 500ms var(--ease-out) 300ms both; }
 .final-card.play .final-amt { animation: pop-in 800ms var(--ease-out) 450ms both; }
@@ -443,13 +443,13 @@ body.show-ui .start-show.is-done.can-fs { opacity: .8 !important; pointer-events
 #L-game .q-box .lz-in { transition: filter 800ms var(--ease-out); }
 #L-game.is-revealing .g-side { filter: brightness(.6); }
 
-/* baner kwoty gwarantowanej (fx safeReached, po mignięciach) */
+/* baner nagrody gwarantowanej (fx safeReached, po mignięciach) */
 .safe-banner { position: absolute; left: 60px; right: 30px; top: 190px; height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; visibility: hidden; pointer-events: none; z-index: 5;
   background: radial-gradient(ellipse 60% 70% at 50% 50%, rgba(5,8,36,.92) 0%, rgba(5,8,36,.75) 60%, rgba(5,8,36,0) 100%); }
 #L-game.safe-on .g-over { opacity: 0; transition: opacity 300ms 1.2s; }
 .safe-banner.show { visibility: visible; animation: safe-in 4.4s var(--ease-out) 1.3s both; }
 .safe-lbl { font-size: 44px; font-weight: 700; letter-spacing: .26em; text-transform: uppercase; color: var(--c-gold-soft); text-shadow: var(--halo); }
-.safe-amt { font-size: 150px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, #FFF3C4 0%, #F2B544 55%, #C98A1A 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 10px rgba(0,0,0,.6)) drop-shadow(0 0 26px rgba(242,181,68,.5)); }
+.safe-amt { font-size: calc(150px * var(--fit, 1)); font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, #FFF3C4 0%, #F2B544 55%, #C98A1A 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 10px rgba(0,0,0,.6)) drop-shadow(0 0 26px rgba(242,181,68,.5)); }
 .safe-sub { font-size: 36px; font-weight: 600; color: var(--c-text-2); text-shadow: var(--halo); }
 
 /* ---------- Bok: koła + drabinka ---------- */

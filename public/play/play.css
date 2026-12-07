@@ -88,9 +88,10 @@ button { touch-action: manipulation; -webkit-user-select: none; user-select: non
 /* ---------- Nagłówek i licznik ---------- */
 .p-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; }
 .p-top .label { font-size: 14px; }
-.p-lvl { display: flex; align-items: baseline; gap: 8px; }
-.p-lvl .money { font-size: 20px; }
-.p-player { font-size: 16px; font-weight: 600; color: var(--c-text-2); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 48%; }
+.p-lvl { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.p-lvl .label { flex: 0 0 auto; white-space: nowrap; }
+.p-lvl .money { font-size: 20px; min-width: 0; overflow-wrap: anywhere; line-height: 1.15; }
+.p-player { flex: 0 0 auto; font-size: 16px; font-weight: 600; color: var(--c-text-2); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%; }
 .p-timer { font-size: 28px; font-weight: 700; color: var(--c-gold); font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
 .p-timer.is-low { color: #FF8A7A; }
 .p-bar { height: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
@@ -171,7 +172,7 @@ button { touch-action: manipulation; -webkit-user-select: none; user-select: non
 #v-big.is-win .p-big-title { font-size: 40px; }
 #v-big.is-win .p-big-ico { animation: p-glow 1.6s ease-in-out infinite; }
 @keyframes p-glow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
-.p-final-amount { margin: 0; font-size: 44px; line-height: 1.05; }
+.p-final-amount { margin: 0; font-size: 44px; line-height: 1.05; overflow-wrap: anywhere; }
 
 /* ---------- Publiczność: typowanie ---------- */
 .p-banner { margin: 0; padding: 8px 12px; text-align: center; font-size: calc(18px * var(--k)); font-weight: 700; background: rgba(242,181,68,.14); border: 1px solid var(--c-rail); color: var(--c-gold-soft); }

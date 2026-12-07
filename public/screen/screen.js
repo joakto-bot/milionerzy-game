@@ -27,7 +27,13 @@
   function setText(e, t) { t = t == null ? '' : String(t); if (e.textContent !== t) e.textContent = t; }
   function tog(e, cls, on) { e.classList.toggle(cls, !!on); }
   function replay(e, cls) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
-  function money(a) { return Milion.fmt.money(a, S && S.game ? S.game.currency : 'zł'); }
+  function money(a) { return Milion.fmt.prize(a, S && S.game); }
+  // Nagrody tekstowe (do 24 znaków) – mniejsza czcionka, gdy tekst dłuższy niż `chars` znaków (zmienna --fit w CSS).
+  function fitPrize(e, chars) {
+    const len = Milion.fmt.hasLabels(S && S.game) ? e.textContent.trim().length : 0;
+    const k = len > chars ? Math.max(0.4, chars / len) : 1;
+    e.style.setProperty('--fit', k.toFixed(3));
+  }
   function sfx(name, opts) { if (!snap && window.Sfx) Sfx.play(name, opts); }
   function plural(n, one, few, many) {
     const d = n % 10; const dd = n % 100;
@@ -174,7 +180,7 @@
     const best = history.reduce((m, h) => Math.max(m, h.amount || 0), 0);
     history.forEach((h) => {
       const li = el('li', best > 0 && h.amount === best ? 'top' : '');
-      li.append(el('span', 'b-name', h.name), el('span', 'b-why', h.reason === 'win' ? 'milion!' : h.reason === 'walkAway' ? 'rezygnacja' : ''), el('span', 'b-amt', money(h.amount)));
+      li.append(el('span', 'b-name', h.name), el('span', 'b-why', h.reason === 'win' ? 'cała drabinka!' : h.reason === 'walkAway' ? 'rezygnacja' : ''), el('span', 'b-amt', money(h.amount)));
       list.appendChild(li);
     });
     if (wrap) tog(list, 'two', history.length > 8);
@@ -574,11 +580,11 @@
     if (ph.status !== 'ringing' && window.Sfx) Sfx.stop('phoneRing');
   }
 
-  // ---------- Kwota z odliczaniem ----------
+  // ---------- Nagroda z odliczaniem (tylko liczbowe; tekstowa pojawia się od razu) ----------
   let countRaf = 0;
   function countUp(e, amount, delay, dur) {
     cancelAnimationFrame(countRaf);
-    if (snap || mqReduce.matches || !amount) { setText(e, money(amount)); return; }
+    if (snap || mqReduce.matches || !amount || Milion.fmt.hasLabels(S && S.game)) { setText(e, money(amount)); return; }
     const t0 = performance.now() + delay;
     setText(e, money(0));
     const step = (t) => {
@@ -660,6 +666,7 @@
     setText($('gPlayer'), r.player ? r.player.name : '');
     setText($('gPlateLbl'), 'Pytanie ' + L + ' z ' + N + (step.safe ? ' ★' : ''));
     setText($('gPlateAmt'), money(step.amount));
+    fitPrize($('gPlateAmt'), 11);
     if (!snap && pr && ph === 'Q_SHOWN' && prev.phase === 'Q_READY') replay($('gPlate'), 'bump');
 
     // karty
@@ -681,7 +688,7 @@
     if (ph === 'Q_READY') {
       setText($('readyNo'), 'Pytanie ' + L);
       const ra = $('readyAmt');
-      if (ra._amt !== step.amount) { ra._amt = step.amount; ra.textContent = ''; ra.append(el('span', 'za', 'za'), document.createTextNode(money(step.amount))); }
+      if (ra._amt !== step.amount) { ra._amt = step.amount; ra.textContent = ''; ra.append(el('span', 'za', 'za'), document.createTextNode(money(step.amount))); fitPrize(ra, 16); }
       tog($('readySafe'), 'hidden', !step.safe);
       const w = r.winnings || {};
       setText($('readyNote'), L > 1 ? 'Masz już ' + money(w.current) + (w.ifWrong ? ' · gwarantowane ' + money(w.ifWrong) : '') : '');
@@ -702,6 +709,7 @@
         cancelAnimationFrame(countRaf);
         if (zero) setText(amt, 'pytaniu ' + L);
         else countUp(amt, r.final.amount, enter ? 500 : 0, ph === 'WIN' ? 2200 : 1300);
+        if (zero) amt.style.setProperty('--fit', '1'); else fitPrize(amt, 12);
       }
       tog(amt, 'small', zero);
       const lb = s.leaderboard || [];
@@ -713,7 +721,7 @@
         why = 'Rezygnacja';
         const c = r.result && r.result.correct;
         if (c) why += ' · poprawna odpowiedź: ' + c + (q && q.answers[c] ? ': ' + q.answers[c] : '');
-      } else why = r.final.amount > 0 ? 'Błędna odpowiedź · zostaje kwota gwarantowana' : 'Brawa za odwagę!';
+      } else why = r.final.amount > 0 ? 'Błędna odpowiedź · zostaje nagroda gwarantowana' : 'Brawa za odwagę!';
       setText($('finalReason'), why);
       if (enter) replay(fin, 'play');
       if (enter && ph === 'WIN') confetti();
@@ -908,7 +916,7 @@
     const N = g.ladder.length;
     setText($('rLadder'), N + ' pytań, ostatnie za ' + money(g.ladder[N - 1].amount) + '.');
     const safe = g.ladder.filter((x) => x.safe).map((x) => money(x.amount));
-    setText($('rSafe'), safe.length ? 'Kwoty gwarantowane ★ ' + safe.join(' i ') + ' – tych już nie stracisz.' : 'Po błędzie gra się kończy.');
+    setText($('rSafe'), safe.length ? 'Nagrody gwarantowane ★ ' + safe.join(' i ') + ' – tych już nie stracisz.' : 'Po błędzie gra się kończy.');
     const names = { fifty: '50:50', audience: 'pytanie do publiczności', phone: 'telefon do przyjaciela' };
     const ll = (g.lifelines || []).map((x) => names[x]).filter(Boolean);
     setText($('rLifelines'), ll.length ? ll.join(', ') + ' – każde koło raz.' : 'W tej grze bez kół ratunkowych.');
@@ -998,6 +1006,7 @@
   function showSafe(amount) {
     const b = $('safeBanner');
     setText($('safeAmt'), money(amount));
+    fitPrize($('safeAmt'), 17);
     replay(b, 'show');
     L_GAME.classList.add('safe-on');
     gameSeq.at(mqReduce.matches ? 0 : 1300, () => { if (window.Sfx) Sfx.play('safe'); });

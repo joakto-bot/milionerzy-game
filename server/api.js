@@ -8,6 +8,7 @@ const setformat = require('./setformat');
 const csv = require('./csv');
 const { createLimiter } = require('./ratelimit');
 const uploads = require('./uploads');
+const { isMoneyUnit } = require('./rules');
 
 const MAX_IMPORT = 2 * 1024 * 1024;
 
@@ -23,10 +24,16 @@ const GAME_ERRORS = {
   SET_TOO_SMALL: [400, 'Zestaw ma za mało pytań, żeby zagrać (potrzeba co najmniej 12 pytań i 1 pytania eliminacyjnego).'],
   SET_NOT_FOUND: [404, 'Nie znaleziono zestawu.'],
   SET_LOCKED: [423, 'Na tym zestawie trwa już gra. Zakończ ją, aby użyć zestawu ponownie.'],
-  BAD_LADDER: [400, 'Niepoprawna drabinka kwot.'],
+  BAD_LADDER: [400, 'Niepoprawna drabinka nagród.'],
   NO_PIN: [503, 'Brak wolnego PIN-u – spróbuj ponownie za chwilę.'],
   SHUTDOWN: [503, 'Serwer jest właśnie restartowany – spróbuj za chwilę.'],
 };
+
+// Jednostka nagród zapisanej gry (stare gry mogły mieć „zł” – pokazujemy „pkt”).
+function currencyOf(g) {
+  const c = (g.config && g.config.settings && g.config.settings.currency) || '';
+  return isMoneyUnit(c) ? setformat.DEFAULT_SETTINGS.currency : c;
+}
 
 function gameError(res, e) {
   const m = e && e.code && GAME_ERRORS[e.code];
@@ -318,7 +325,8 @@ module.exports = function (app, ctx) {
       players: typeof sum.players === 'number' ? sum.players : null,
       rounds: Array.isArray(sum.rounds) ? sum.rounds : [],
       createdAt: g.createdAt, endedAt: g.endedAt, setName: setNameOf(g),
-      currency: (g.config && g.config.settings && g.config.settings.currency) || '',
+      currency: currencyOf(g),
+      ladder: g.config && Array.isArray(g.config.ladder) ? g.config.ladder : null,
     });
   });
 
