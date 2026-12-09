@@ -81,7 +81,7 @@ Koordynator zbiera uwagi, odrzuca nietrafione, a resztę zleca autorom danych cz
 - Logo i tło dojdą później: kod używa `public/assets/logo.svg` i zmiennej CSS `--bg-image`.
 
 ## Stan (28.11.2026)
-Wszystkie etapy E0–E8 zakończone. `npm test`: 159/159; pełna gra w przeglądarkach (`test/e2e/full-game.js`) bez błędów i bez wycieku odpowiedzi; 30 telefonów bez błędów (ack ≈ 1–4 ms).
+Wszystkie etapy E0–E8 zakończone. `npm test`: 160/160; pełna gra w przeglądarkach (`test/e2e/full-game.js`) bez błędów i bez wycieku odpowiedzi; 30 telefonów bez błędów (ack ≈ 1–4 ms).
 
 | Recenzja | Przed poprawkami | Po poprawkach (recenzja kontrolna) |
 |---|:-:|:-:|
@@ -95,6 +95,7 @@ Wszystkie etapy E0–E8 zakończone. `npm test`: 159/159; pełna gra w przegląd
 - projektor: logo w tle pustego pola nad pytaniem (pod nakładkami kół),
 - prowadzący: pasek 5 kroków pytania, wyraźniejsza podpowiedź „co teraz”, numerowane kroki w lobby, **zmiana zestawu pytań między graczami** (`listSets`, `changeSet`),
 - telefon: usunięty trening refleksu,
+- pula pytań: pytanie raz zadane odpada, każdy szczebel bierze pytania ze swojego poziomu; gdy brakuje – ostrzeżenie u prowadzącego z „Zmień zestaw” / „Zacznij zestaw od nowa” (`resetQuestions`),
 - logo z jednego adresu `/assets/logo` (PNG, WebP albo SVG), dokumentacja uporządkowana: `README.md`, `docs/WDROZENIE.md`, `docs/INSTRUKCJA.md`, `docs/techniczne/`.
 
 **Świadomie na później:** tryb drużyn, reakcje emoji na projektorze, zegar namysłu, pewność typu (×1/×2/×3), eliminacje „poza konkursem”, tryb „losowo spośród poprawnych”, akceptacja imion przed pokazaniem na projektorze, korekta wyniku hasłem organizatora. Logo i tło – do podmiany (`docs/techniczne/STYL.md`, rozdz. 5).

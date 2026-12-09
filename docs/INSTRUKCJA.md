@@ -53,11 +53,20 @@ Zanim gracz zaznaczy odpowiedź, uczniowie mogą ją obstawić na telefonie. Tra
 
 ## Kolejny gracz i zmiana zestawu
 Po zakończeniu rundy panel pokazuje wynik i przyciski:
-- **Nowe eliminacje**: kolejna runda z tym samym zestawem (pytania z poprzednich rund nie wracają, dopóki starczy nowych),
+- **Nowe eliminacje**: kolejna runda z tym samym zestawem. Pytania, które już padły, nie wracają: każdy gracz dostaje nowe z puli danego szczebla,
 - **Wybierz gracza**: bez eliminacji,
 - **Zmień zestaw pytań**: wybierasz inny zestaw organizatora. Gra wraca do lobby, uczestnicy, historia i ranking typerów zostają, a kolejny gracz dostaje pytania z nowego zestawu. To samo jest w lobby („Zmień zestaw” w kroku 3).
 
-Na liście zestawów nieaktywne są: zestaw już używany w tej grze, zestaw używany w innej trwającej grze i zestaw z za małą liczbą pytań (min. 12 pytań i 1 eliminacja). Nowe zestawy dodaje organizator w `/admin`.
+### Gdy pytania się skończą
+W lobby i po rundzie widać „Pytań starczy jeszcze dla N graczy”. Gdy na którymś szczeblu nie zostało już nowe pytanie, panel pokazuje pomarańczowe ostrzeżenie (np. „na szczeblach 1, 2, 3 wszystkie pytania z tego zestawu już padły”) i dwa przyciski:
+- **Zmień zestaw**: inny zestaw organizatora,
+- **Zacznij zestaw od nowa**: wszystkie pytania tego zestawu wracają do puli (mogą się powtórzyć osobom, które już je słyszały).
+
+Do tego czasu „Nowe eliminacje” i „Wybierz gracza” są nieaktywne. Tak samo przy pytaniach eliminacyjnych: gdy się skończą, można jeszcze wybrać gracza ręcznie.
+
+„Wymień pytanie” w trakcie rundy działa tylko wtedy, gdy na tym szczeblu jest zapasowe pytanie. Pytanie wymienione, zanim sala je zobaczyła, wraca do puli.
+
+Na liście zestawów nieaktywne są: zestaw już używany w tej grze, zestaw używany w innej trwającej grze i zestaw z za małą liczbą pytań (min. 12 pytań, pytanie na każdy szczebel drabinki i 1 eliminacja). Nowe zestawy dodaje organizator w `/admin`.
 
 ## Koniec lekcji
 „Zakończ grę” (prawy górny róg) kończy grę na wszystkich urządzeniach. Wyniki zostają w `/admin` → Gry.

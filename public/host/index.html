@@ -115,6 +115,16 @@
             <span class="set-name"><span class="label">Zestaw pytań</span><b class="set-cur" data-set-name></b></span>
             <button type="button" class="btn btn--ghost btn--sm" data-ui="changeSet">Zmień zestaw</button>
           </div>
+          <div class="pool" data-pool>
+            <p class="pool-text"></p>
+            <div class="pool-warn hidden" role="alert">
+              <p class="pool-warn-text"></p>
+              <div class="pool-btns">
+                <button type="button" class="btn btn--sm" data-ui="changeSet">Zmień zestaw</button>
+                <button type="button" class="btn btn--sm" data-act="resetQuestions">Zacznij zestaw od nowa</button>
+              </div>
+            </div>
+          </div>
           <p class="small muted" id="lobby-eligible"></p>
           <div class="btn-col">
             <button type="button" class="btn btn--big" data-act="startFff">Start eliminacji</button>
@@ -148,6 +158,16 @@
         </div>
         <p class="muted small" id="fff-res-hint">Kliknij wiersz, żeby wybrać innego gracza.</p>
         <ol class="fff-results" id="fff-results"></ol>
+        <div class="pool" data-pool>
+          <p class="pool-text"></p>
+          <div class="pool-warn hidden" role="alert">
+            <p class="pool-warn-text"></p>
+            <div class="pool-btns">
+              <button type="button" class="btn btn--sm" data-ui="changeSet">Zmień zestaw</button>
+              <button type="button" class="btn btn--sm" data-act="resetQuestions">Zacznij zestaw od nowa</button>
+            </div>
+          </div>
+        </div>
         <p class="hint" id="fff-hint"></p>
         <div class="btn-row">
           <button type="button" class="btn btn--big" data-act="drawTie">Losuj spośród remisujących</button>
@@ -318,6 +338,16 @@
           <button type="button" class="btn btn--ghost" data-act="toLobby">Do lobby</button>
         </div>
         <p class="small muted over-set">Zestaw pytań: <b data-set-name></b> – dla kolejnego gracza możesz wybrać inny.</p>
+        <div class="pool" data-pool>
+          <p class="pool-text"></p>
+          <div class="pool-warn hidden" role="alert">
+            <p class="pool-warn-text"></p>
+            <div class="pool-btns">
+              <button type="button" class="btn btn--sm" data-ui="changeSet">Zmień zestaw</button>
+              <button type="button" class="btn btn--sm" data-act="resetQuestions">Zacznij zestaw od nowa</button>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="over-side">
         <div class="card hist-card">
