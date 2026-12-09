@@ -5,3 +5,5 @@ data/backups/
 .env
 test-results/
 data/uploads/
+backups/
+backup.log

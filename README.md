@@ -11,77 +11,51 @@ Klasowy teleturniej z drabinką do miliona, kołami ratunkowymi i nagrodami gwar
 | Uczniowie (eliminacje, publiczność, typowanie) | telefony | `/play` albo kod QR z projektora |
 
 Dokumentacja:
+- **[Instalacja lokalna](docs/INSTALACJA.md)**: Windows, macOS, Linux krok po kroku, lekcja w sieci szkolnej bez serwera, Docker Desktop.
+- **[Wdrożenie na serwer z własną domeną](docs/WDROZENIE.md)**: DNS, przygotowanie VPS, trzy warianty (Docker + Caddy, Docker za nginx, bez Dockera z systemd), aktualizacje, kopie zapasowe i przywracanie.
 - **[Instrukcja prowadzenia lekcji](docs/INSTRUKCJA.md)**: przebieg gry krok po kroku, panel prowadzącego, zmiana zestawu między graczami.
-- **[Wdrożenie na serwer z własną domeną](docs/WDROZENIE.md)**: VPS, DNS, HTTPS, kopie zapasowe, plan B bez internetu.
 - Dla programistów: [plan](docs/techniczne/PLAN.md) · [protokół](docs/techniczne/PROTOKOL.md) · [styl](docs/techniczne/STYL.md) · [etapy](docs/techniczne/ETAPY.md).
 
 ---
 
 ## 1. Trzy sposoby uruchomienia
 
-| Sposób | Kiedy | Czego potrzeba |
-|---|---|---|
-| **A. Na własnym komputerze** | próba, przygotowanie pytań | Node.js 22.13+ |
-| **B. Laptop w sieci szkolnej** | lekcja bez serwera w internecie | Node.js albo Docker, wszystkie urządzenia w tej samej sieci Wi-Fi |
-| **C. Serwer z domeną** | stały adres, HTTPS, działa z każdej sieci | VPS z Dockerem i domena ([docs/WDROZENIE.md](docs/WDROZENIE.md)) |
+| Sposób | Kiedy | Czego potrzeba | Instrukcja |
+|---|---|---|---|
+| **A. Na własnym komputerze** | próba, przygotowanie pytań | Node.js 22.13+ | [INSTALACJA.md, rozdz. 1–4](docs/INSTALACJA.md) |
+| **B. Laptop w sieci szkolnej** | lekcja bez serwera w internecie | Node.js albo Docker, wszystkie urządzenia w tej samej sieci Wi-Fi | [INSTALACJA.md, rozdz. 5](docs/INSTALACJA.md#5-lekcja-w-sieci-szkolnej) |
+| **C. Serwer z domeną** | stały adres, HTTPS, działa z każdej sieci | VPS z Linuksem i domena | [WDROZENIE.md](docs/WDROZENIE.md) |
 
-### A. Na własnym komputerze (najszybciej)
-1. Zainstaluj **Node.js 22 LTS** (wersja 22.13 lub nowsza) ze strony nodejs.org. Sprawdź w terminalu:
-   ```bash
-   node -v
-   ```
-2. Pobierz projekt i zainstaluj zależności:
-   ```bash
-   git clone https://github.com/joakto-bot/milionerzy-game.git
-   ```
-   ```bash
-   cd milionerzy-game
-   ```
-   ```bash
-   npm ci
-   ```
-3. Uruchom (login i hasło organizatora wybierasz sam):
-   - Linux / macOS:
-     ```bash
-     ADMIN_LOGIN=admin ADMIN_PASSWORD=mojehaslo123 npm start
-     ```
-   - Windows (PowerShell):
-     ```powershell
-     $env:ADMIN_LOGIN="admin"; $env:ADMIN_PASSWORD="mojehaslo123"; npm start
-     ```
-4. Otwórz `http://localhost:3000/admin` i zaloguj się. Przykładowy zestaw pytań jest od razu na liście.
+### A. Na własnym komputerze – skrót
+Wymaga Node.js 22.13+ (`node -v`) i Gita. Repozytorium jest prywatne – `git clone` poprosi o zalogowanie do GitHuba.
+```bash
+git clone https://github.com/joakto-bot/milionerzy-game.git
+```
+```bash
+cd milionerzy-game && npm ci
+```
+Skopiuj `.env.example` jako `.env` i ustaw `ADMIN_LOGIN` oraz `ADMIN_PASSWORD`, a potem:
+```bash
+npm start
+```
+Otwórz `http://localhost:3000/admin`. Przykładowy zestaw pytań jest od razu na liście.
 
-Konto organizatora zakłada się przy pierwszym starcie. Później wystarczy samo `npm start`.
+### B. Laptop w sieci szkolnej – skrót
+W `.env` dopisz adres IP laptopa w sieci Wi-Fi (`ipconfig` / `hostname -I`), żeby kod QR prowadził telefony we właściwe miejsce:
+```ini
+PUBLIC_URL=http://192.168.1.23:3000
+```
+`npm start`, zezwól na dostęp w zaporze (sieć prywatna) i używaj adresu `http://192.168.1.23:3000/...` na projektorze, tablecie i telefonach. Albo Dockerem:
+```bash
+LAN_IP=192.168.1.23 ADMIN_PASSWORD=mojehaslo123 docker compose -f compose.local.yml up -d --build
+```
+> Sieci szkolne często blokują ruch między urządzeniami (izolacja klientów). Wtedy pomaga własny router albo hotspot – szczegóły w [INSTALACJA.md, rozdz. 5.4](docs/INSTALACJA.md#54-test-przed-lekcją).
 
-### B. Laptop w sieci szkolnej (bez internetu)
-1. Sprawdź adres IP laptopa w sieci Wi-Fi:
-   - Windows: `ipconfig` → „Adres IPv4”, np. `192.168.1.23`,
-   - macOS: Ustawienia systemowe → Wi-Fi → Szczegóły → Adres IP,
-   - Linux: `hostname -I`.
-2. Uruchom serwer z tym adresem, żeby kod QR prowadził uczniów we właściwe miejsce:
-   - Linux / macOS:
-     ```bash
-     PUBLIC_URL=http://192.168.1.23:3000 ADMIN_LOGIN=admin ADMIN_PASSWORD=mojehaslo123 npm start
-     ```
-   - Windows (PowerShell):
-     ```powershell
-     $env:PUBLIC_URL="http://192.168.1.23:3000"; $env:ADMIN_LOGIN="admin"; $env:ADMIN_PASSWORD="mojehaslo123"; npm start
-     ```
-   - albo Dockerem:
-     ```bash
-     LAN_IP=192.168.1.23 ADMIN_PASSWORD=mojehaslo123 docker compose -f compose.local.yml up -d --build
-     ```
-3. Przy pierwszym uruchomieniu Windows zapyta o zaporę: zezwól na dostęp w **sieci prywatnej**.
-4. Na projektorze, tablecie i telefonach używaj adresu `http://192.168.1.23:3000/...`.
-
-> Sieci szkolne często blokują ruch między urządzeniami (tzw. izolacja klientów). Jeśli telefony nie łączą się z laptopem, włącz hotspot w telefonie lub własny router i podłącz do niego wszystkie urządzenia.
-
-### C. Serwer z własną domeną
-Skrót (pełna instrukcja z DNS-em: [docs/WDROZENIE.md](docs/WDROZENIE.md)):
+### C. Serwer z własną domeną – skrót
 1. U dostawcy domeny dodaj rekord **A**: `milion` → adres IP serwera.
-2. Na serwerze:
+2. Na serwerze z Dockerem (dostęp do prywatnego repozytorium: [WDROZENIE.md, rozdz. 5](docs/WDROZENIE.md#5-pobranie-gry-z-prywatnego-repozytorium)):
    ```bash
-   git clone https://github.com/joakto-bot/milionerzy-game.git /opt/droga-do-miliona
+   git clone git@github.com:joakto-bot/milionerzy-game.git /opt/droga-do-miliona
    ```
    ```bash
    cd /opt/droga-do-miliona && cp .env.example .env && nano .env
@@ -91,6 +65,8 @@ Skrót (pełna instrukcja z DNS-em: [docs/WDROZENIE.md](docs/WDROZENIE.md)):
    docker compose up -d --build
    ```
 3. Po minucie otwórz `https://milion.twojadomena.pl/admin`. Certyfikat HTTPS Caddy pobiera sam.
+
+Serwer, na którym działa już nginx, albo instalacja bez Dockera: [WDROZENIE.md, rozdz. 7–8](docs/WDROZENIE.md#1-który-wariant-wybrać).
 
 ---
 
@@ -130,11 +106,12 @@ Szczegóły i porady: [docs/INSTRUKCJA.md](docs/INSTRUKCJA.md).
 ## 5. Gdy coś nie działa
 | Objaw | Rozwiązanie |
 |---|---|
-| `node: bad option` / błąd SQLite przy starcie | zainstaluj Node 22.13+; na 22.5–22.12 uruchom `node --experimental-sqlite server/index.js` |
+| `node: bad option` / błąd SQLite przy starcie | zainstaluj Node 22.13+ (`node -v`) |
 | Telefony nie otwierają strony z QR | `PUBLIC_URL` musi zawierać adres IP laptopa (nie `localhost`); sprawdź zaporę i izolację klientów w Wi-Fi |
 | Projektor bez dźwięku | kliknij „Pełny ekran i dźwięk” (przeglądarka wymaga kliknięcia przed odtworzeniem dźwięku) |
 | Nie mogę się zalogować przez `http://` w sieci lokalnej | nie ustawiaj `SECURE_COOKIES=1` bez HTTPS |
-| Zapomniane hasło organizatora | `npm run create-admin -- admin noweHaslo123` (w Dockerze: patrz [docs/WDROZENIE.md](docs/WDROZENIE.md)) |
+| Zapomniane hasło organizatora | `npm run create-admin -- admin noweHaslo123` (na serwerze: [WDROZENIE.md, rozdz. 6.4](docs/WDROZENIE.md#64-najważniejsze-polecenia-w-optdroga-do-miliona)) |
+| Więcej problemów | [INSTALACJA.md, rozdz. 8](docs/INSTALACJA.md#8-gdy-coś-nie-działa) · [WDROZENIE.md, rozdz. 14](docs/WDROZENIE.md#14-gdy-coś-nie-działa) |
 | „Ten zestaw jest używany w trwającej grze” | zakończ starą grę w `/admin` → Gry |
 
 ---
@@ -151,10 +128,13 @@ public/
   shared/          wspólny styl, klient Socket.IO, dźwięki
   assets/          logo, fonty (tu wrzucasz własne logo i tło)
 data/sets/         przykładowy zestaw pytań (dodawany każdemu nowemu kontu organizatora)
-scripts/           zakładanie konta organizatora, kopie zapasowe
+scripts/           zakładanie konta organizatora, kopie zapasowe i przywracanie
 test/              testy jednostkowe i integracyjne, e2e/ – pełna gra w przeglądarkach
 docs/              instrukcja, wdrożenie, techniczne/ – plan, protokół, styl
-Dockerfile, compose.yml, compose.local.yml, Caddyfile   wdrożenie
+Dockerfile, Caddyfile                 obraz aplikacji, HTTPS
+compose.yml                           serwer z domeną: gra + Caddy
+compose.proxy.yml                     serwer z własnym nginx: sama gra na 127.0.0.1
+compose.local.yml                     laptop w sieci szkolnej
 ```
 
 ## 7. Testy
