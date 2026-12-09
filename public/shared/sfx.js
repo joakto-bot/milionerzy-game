@@ -257,7 +257,7 @@
       });
     },
     safe(d, t) {
-      // kwota gwarantowana: dwa krótkie akordy w górę i wybrzmiewający z dzwonkami
+      // nagroda gwarantowana: dwa krótkie akordy w górę i wybrzmiewający z dzwonkami
       timpani(d, t, 66, 0.4);
       brass(d, [55, 62, 67, 71], t, 0.2, { gain: 0.15, release: 0.1 });
       brass(d, [60, 64, 67, 72], t + 0.24, 0.2, { gain: 0.15, release: 0.1 });

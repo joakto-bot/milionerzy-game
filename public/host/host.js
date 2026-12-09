@@ -9,7 +9,7 @@
   const AFTER_ROUND = ['LOBBY', 'FFF_RESULTS', 'GAME_OVER', 'WIN'];
   const LIFE_NAMES = { fifty: '50:50', audience: 'pytanie do publiczności', phone: 'telefon do przyjaciela' };
   const LIFE_ST = { available: 'dostępne', active: 'trwa', used: 'użyte', disabled: 'wyłączone' };
-  const REASONS = { wrong: 'Błędna odpowiedź – zabiera kwotę gwarantowaną.', walkAway: 'Rezygnacja – zabiera bieżącą kwotę.', win: 'Wygrana główna!' };
+  const REASONS = { wrong: 'Błędna odpowiedź – zostaje nagroda gwarantowana.', walkAway: 'Rezygnacja – zostaje bieżąca nagroda.', win: 'Wygrana główna!' };
   const REASON_SHORT = { wrong: 'błąd', walkAway: 'rezygnacja', win: 'wygrana' };
 
   const $ = (id) => document.getElementById(id);
@@ -198,7 +198,7 @@
     return ack;
   }
 
-  function money(n) { return Milion.fmt.money(n, S && S.game ? S.game.currency : 'zł'); }
+  function money(n) { return Milion.fmt.prize(n, S && S.game); }
   function playerById(id) { return (S && S.players || []).find((p) => p.id === id) || null; }
   function hotSeatId() { return S && S.round && S.round.player ? S.round.player.id : null; }
 
@@ -672,7 +672,7 @@
         const ok = r.result && r.result.ok;
         const note = r.result && r.result.note ? 'Przeczytaj ciekawostkę. ' : '';
         if (!ok) return note + 'Pociesz gracza – zabiera ' + money(r.winnings.ifWrong) + '. Poproś o brawa.';
-        return note + (r.level >= ladder.length ? 'Milion! Poproś salę o owacje.' : 'Pogratuluj! Teraz gra o ' + money(ladder[r.level].amount) + '.');
+        return note + (r.level >= ladder.length ? 'Cała drabinka! Poproś salę o owacje.' : 'Pogratuluj! Teraz gra o ' + money(ladder[r.level].amount) + '.');
       }
       case 'GAME_OVER': case 'WIN':
         if (!poolOk(st)) return 'Podziękuj graczowi. Pytania z tego zestawu się skończyły – zmień zestaw albo zacznij go od nowa.';
@@ -950,7 +950,8 @@
     clear(qt);
     if (q) {
       qt.appendChild(el('span', null, q.text));
-      if (q.image) { const img = el('img', 'q-img'); img.src = q.image; img.alt = 'Obrazek do pytania'; qt.appendChild(img); }
+      const qimg = Milion.imageUrl(q.image);
+      if (qimg) { const fr = el('span', 'q-img-frame'); const img = el('img', 'q-img'); img.src = qimg; img.alt = 'Zdjęcie do pytania'; fr.appendChild(img); qt.appendChild(fr); }
     }
 
     const res = r.result;
@@ -973,6 +974,7 @@
       }
       box.className = cls;
       box.querySelector('.lz-text').textContent = q ? q.answers[l] || '' : '';
+      Milion.setAnswerImage(box.querySelector('.lz-in'), q && q.answerImages ? q.answerImages[l] : null, 'Zdjęcie odpowiedzi ' + l);
       box.querySelector('.q-tag').textContent = tag;
     }
 
@@ -984,7 +986,7 @@
     else if (revealed) {
       const ok = res.ok === true;
       sec.classList.add(ok ? 'is-ok' : 'is-bad');
-      const ctext = q && res.correct ? res.correct + ': ' + (q.answers[res.correct] || '') : '';
+      const ctext = q && res.correct ? Milion.answerLabel(q, res.correct) : '';
       stxt.textContent = (ok ? '✓ DOBRZE – ' : '✗ ŹLE – poprawna ') + ctext + (ok ? '' : ' · gracz zabiera ' + money(r.winnings.ifWrong));
     } else stxt.textContent = 'Poprawna odpowiedź ukryta – serwer sprawdzi po ODKRYJ';
     const note = $('q-note');
@@ -1209,13 +1211,13 @@
     const win = st.phase === 'WIN';
     $('over-label').textContent = win ? 'Wygrana!' : 'Koniec rundy';
     $('over-name').textContent = r ? r.player.name : '';
-    // kwota z winnings.current (w GAME_OVER/WIN = final.amount)
+    // nagroda z winnings.current (w GAME_OVER/WIN = final.amount)
     $('over-amount').textContent = r ? money(r.winnings.current) : '';
     $('over-reason').textContent = f ? (REASONS[f.reason] || '') + (f.reason !== 'win' ? ' Ostatnie pytanie: nr ' + r.level + '.' : '') : '';
     const res = r && r.result;
     const q = r && r.question;
     let cor = '';
-    if (res && res.correct && q) cor = 'Poprawna odpowiedź na ostatnie pytanie: ' + res.correct + ': ' + (q.answers[res.correct] || '');
+    if (res && res.correct && q) cor = 'Poprawna odpowiedź na ostatnie pytanie: ' + Milion.answerLabel(q, res.correct);
     $('over-correct').textContent = cor;
     const note = $('over-note');
     show(note, !!(res && res.note));
@@ -1296,7 +1298,7 @@
       if (fx.type === 'tieDraw') {
         const w = (fx.candidates || []).find((c) => c.id === fx.winnerId);
         toast('Wylosowano: ' + (w ? w.name : '?') + '. Poczekaj na losowanie na projektorze i zatwierdź.', 'ok');
-      } else if (fx.type === 'safeReached') toast('Kwota gwarantowana: ' + money(fx.amount) + '!', 'ok');
+      } else if (fx.type === 'safeReached') toast('Nagroda gwarantowana: ' + money(fx.amount) + '!', 'ok');
       else if (fx.type === 'lifelineRequest') toast('Gracz prosi o koło: ' + (LIFE_NAMES[fx.lifeline] || fx.lifeline), 'warn');
       else if (fx.type === 'phoneAnswered') toast('Przyjaciel odpowiedział.', 'ok');
     },

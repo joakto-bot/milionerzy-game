@@ -164,6 +164,24 @@ label.btn { cursor: pointer; }
 .is-fifty > input { border-style: dashed; color: var(--c-muted); }
 .is-fifty .ans-letter::after { content: " usuwana przy 50:50"; color: var(--c-faint); font-size: 14px; font-weight: 500; }
 
+/* Zdjęcia w edytorze */
+.qcard__img { margin-top: 10px; }
+.imgpick { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; min-height: 44px; padding: 8px 10px; border: 1px dashed var(--c-line-dim); background: rgba(5,8,36,.35); transition: border-color var(--t-fast), background-color var(--t-fast); }
+.imgpick.has-img { border-style: solid; border-color: var(--c-line); }
+.imgpick.is-drop { border-color: var(--c-gold); background: rgba(242,181,68,.12); }
+.imgpick.is-busy { opacity: .7; pointer-events: none; }
+.imgpick.has-err { border-color: var(--c-bad-frame); }
+.imgpick--compact { margin-top: 6px; padding: 6px 8px; min-height: 0; }
+.imgpick__add { gap: 8px; }
+.imgpick__ico { font-size: 18px; line-height: 1; }
+.imgpick__hint { font-size: 14px; color: var(--c-faint); }
+.imgpick__status { font-size: 14px; color: var(--c-muted); }
+.imgpick__frame { display: inline-flex; padding: 3px; background: linear-gradient(180deg, #FFF1C9 0%, var(--c-gold) 45%, #9C6A12 100%); box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.imgpick__img { display: block; height: 140px; width: auto; max-width: min(100%, 360px); object-fit: contain; background: #0B1650; }
+.imgpick--compact .imgpick__img { height: 64px; max-width: 160px; }
+.imgpick.is-broken .imgpick__img { min-width: 80px; }
+.imgpick__tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
 .qcard__pills { display: flex; gap: 12px 32px; flex-wrap: wrap; margin-top: 12px; }
 .pills, .order, .checks { margin: 0; padding: 0; border: 0; min-width: 0; }
 .pills legend, .order legend, .checks legend { padding: 0; margin-bottom: 6px; }

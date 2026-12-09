@@ -4,3 +4,4 @@ data/*.db-*
 data/backups/
 .env
 test-results/
+data/uploads/

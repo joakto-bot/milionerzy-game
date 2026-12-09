@@ -1,8 +1,8 @@
 # Instrukcja prowadzenia lekcji
 
 ## Przed lekcją (organizator, `/admin`)
-1. **Zestawy pytań**: przygotuj zestaw albo użyj przykładowego. Przyda się drugi zestaw, jeśli kolejni gracze mają dostać inne pytania (np. łatwiejsze/trudniejsze albo z innego przedmiotu).
-2. **Utwórz grę**: wybierz zestaw, sprawdź drabinkę (★ = kwota gwarantowana) i ustawienia kół.
+1. **Zestawy pytań**: przygotuj zestaw albo użyj przykładowego. Do pytania możesz dodać **zdjęcie** (przycisk „Dodaj zdjęcie” pod treścią albo przeciągnij plik) – projektor pokaże je na środku, w złotej ramce. Każda odpowiedź też może mieć zdjęcie (przycisk „Zdjęcie” pod polem odpowiedzi); wtedy podpis jest opcjonalny, a zdjęcia odpowiedzi pojawiają się na projektorze razem z odpowiedziami. Duże zdjęcia z telefonu panel sam zmniejsza. Przyda się drugi zestaw, jeśli kolejni gracze mają dostać inne pytania (np. łatwiejsze/trudniejsze albo z innego przedmiotu).
+2. **Utwórz grę**: wybierz zestaw, sprawdź drabinkę (★ = nagroda gwarantowana) i ustawienia kół. W szczeblu wpisz liczbę punktów (np. `500`) albo dowolny tekst nagrody (np. `Szóstka`, `Plusik`, do 24 znaków). Waluty (zł, €…) nie przejdą – to gra o punkty, nie o pieniądze.
 3. Skopiuj **link prowadzącego** i otwórz go na laptopie prowadzącego. Link jest tajny: kto go ma, steruje grą.
 
 ## Ustawienie sali
@@ -38,9 +38,9 @@ Prowadzący **nie zna poprawnej odpowiedzi** do chwili odkrycia: dowiaduje się 
 Inne przyciski:
 - **Cofnij** (`Z`): cofa zaznaczenie albo ostateczną odpowiedź,
 - **Wymień pytanie**: losuje inne pytanie z tego samego poziomu,
-- **Gracz rezygnuje**: gracz zabiera kwotę, którą już ma.
+- **Gracz rezygnuje**: gracz zabiera nagrodę, którą już ma.
 
-Po prawej widać drabinkę oraz kwoty **„Teraz zabiera”**, **„Gwarantowane”** (zostaje przy błędzie) i **„Gra o”**.
+Po prawej widać drabinkę oraz nagrody **„Teraz zabiera”**, **„Gwarantowane”** (zostaje przy błędzie) i **„Gra o”**.
 
 ## Koła ratunkowe
 - Gracz może poprosić o koło na tablecie. Na panelu pojawia się prośba z przyciskami „Użyj” i „Odrzuć”.

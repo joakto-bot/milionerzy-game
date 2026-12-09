@@ -1,6 +1,6 @@
 # Droga do Miliona
 
-Klasowy teleturniej z drabinką do miliona, kołami ratunkowymi i kwotami gwarantowanymi. Działa w przeglądarce: nie trzeba niczego instalować na telefonach ani tabletach.
+Klasowy teleturniej z drabinką do miliona, kołami ratunkowymi i nagrodami gwarantowanymi. Gra jest o punkty albo wpisane nagrody (np. „Szóstka”, „Plusik”), nie o prawdziwe pieniądze. Działa w przeglądarce: nie trzeba niczego instalować na telefonach ani tabletach.
 
 | Kto | Urządzenie | Adres |
 |---|---|---|
@@ -121,7 +121,8 @@ Szczegóły i porady: [docs/INSTRUKCJA.md](docs/INSTRUKCJA.md).
 - Zestaw musi mieć co najmniej **12 pytań** (po jednym na szczebel) i **1 pytanie eliminacyjne**.
 - **Pytania się nie powtarzają.** Każdy szczebel bierze pytania ze swojego poziomu trudności, a pytanie, które padło, odpada do końca gry. Zestaw z 3 pytaniami na każdy poziom wystarczy więc dla 3 graczy. Przykładowy zestaw ma po 2 pytania na poziom.
 - Gdy pytań zabraknie, panel prowadzącego pokazuje, na których szczeblach, i proponuje **„Zmień zestaw”** albo **„Zacznij zestaw od nowa”** (wszystkie pytania wracają do puli). Liczba graczy, dla których starczy pytań, jest widoczna w lobby.
-- CSV (separator `;` lub `,`): `typ;poziom;pytanie;A;B;C;D;poprawna;usun5050;notatka`. Szablon można pobrać w panelu.
+- CSV (separator `;` lub `,`): `typ;poziom;pytanie;A;B;C;D;poprawna;usun5050;notatka`. Szablon można pobrać w panelu. Opcjonalne kolumny `zdjecie;zdjecie_A;zdjecie_B;zdjecie_C;zdjecie_D` z adresami zdjęć.
+- **Zdjęcia**: w edytorze do pytania i do każdej odpowiedzi (JPG, PNG, GIF, WebP, do 8 MB; większe niż 1920 px panel zmniejsza). Pliki leżą w `data/uploads/` (w Dockerze w wolumenie `app_data`). Eksport JSON/CSV zawiera tylko adresy `/uploads/…` – na innym serwerze trzeba przenieść też ten katalog.
 - Zestaw używany w trwającej grze jest zablokowany do edycji. Prowadzący może w trakcie gry przełączyć się na inny zestaw organizatora (między graczami).
 
 ---

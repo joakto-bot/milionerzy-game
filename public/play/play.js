@@ -52,7 +52,7 @@
       navigator.vibrate(pattern);
     } catch (e) { /* brak wibracji */ }
   }
-  function money(n) { return M.fmt.money(n, (S && S.game && S.game.currency) || 'zł'); }
+  function money(n) { return M.fmt.prize(n, S && S.game); }
   function secs(ms) { return (ms / 1000).toFixed(2).replace('.', ',') + ' s'; }
   function left(deadline) { return Math.max(0, deadline - M.now()); }
   function errText(ack, fallback) {
@@ -284,7 +284,7 @@
 
   const HINTS = [
     'Eliminacje: dotykaj odpowiedzi po kolei i wyślij. Wygrywa najszybszy z dobrą kolejnością.',
-    'Zwycięzca eliminacji siada na gorącym fotelu i gra na tablecie o milion.',
+    'Zwycięzca eliminacji siada na gorącym fotelu i gra na tablecie o najwyższą nagrodę z drabinki.',
     'Typuj odpowiedź, zanim gracz zaznaczy swoją – za trafienie dostajesz punkty, a najlepsi typerzy trafią na ekran.',
     'Przy kole „Pytanie do publiczności” Twój głos naprawdę pomaga graczowi.',
     'Gracz może do Ciebie „zadzwonić” – wtedy telefon zawibruje i pokaże pytanie.',
@@ -547,7 +547,7 @@
       ico: 'trophy', win: true,
       kicker: fromFff ? 'Gratulacje, ' + S.me.name + '!' : S.me.name + ', to Twoja kolej!',
       title: fromFff ? 'Wygrałeś eliminacje!' : 'Siadasz na gorącym fotelu!',
-      text: fromFff ? 'Podejdź do tabletu – siadasz na gorącym fotelu.' : 'Podejdź do tabletu – grasz o milion.',
+      text: fromFff ? 'Podejdź do tabletu – siadasz na gorącym fotelu.' : 'Podejdź do tabletu – grasz o najwyższą nagrodę.',
       sub: 'Na tablecie zaznaczasz odpowiedzi i prosisz o koła ratunkowe.',
     });
   }
@@ -599,6 +599,7 @@
     setText($('q-amount'), step ? money(step.amount) : '');
     setText($('q-player'), 'Gra: ' + r.player.name);
     setText($('q-text'), q.text);
+    setQuestionImage('q-img', q);
 
     const result = r.result;
     const tips = r.tips || { open: false, count: 0, eligible: 0, percent: null, myTip: null };
@@ -631,6 +632,7 @@
       const txt = q.answers[l];
       const removed = q.removed.includes(l);
       setText(b.querySelector('.lz-text'), txt || '');
+      Milion.setAnswerImage(b.querySelector('.lz-in'), txt != null && q.answerImages ? q.answerImages[l] : null, 'Zdjęcie odpowiedzi ' + l);
       const cls = b.classList;
       cls.toggle('is-empty', txt == null);
       cls.toggle('lz--gone', removed);
@@ -723,12 +725,14 @@
     if (seen.voteKey !== key) { seen.voteKey = key; buzz([120, 60, 120]); }
     setView('vote', S.phase);
     setText($('vote-text'), q.text);
+    setQuestionImage('vote-img', q);
     const mine = a.myVote || ui.voteLocal;
     $('vote-answers').querySelectorAll('.p-ans').forEach((b) => {
       const l = b.dataset.letter;
       const removed = q.removed.includes(l);
       const txt = q.answers[l];
       setText(b.querySelector('.lz-text'), txt || '');
+      Milion.setAnswerImage(b.querySelector('.lz-in'), txt != null && q.answerImages ? q.answerImages[l] : null, 'Zdjęcie odpowiedzi ' + l);
       b.classList.toggle('lz--gone', removed);
       b.classList.toggle('lz--selected', mine === l && ui.voteSending !== l);
       b.classList.toggle('is-sending', ui.voteSending === l);
@@ -777,12 +781,14 @@
     v.classList.toggle('is-sent', answered);
     setText($('phone-title'), answered ? 'Dzięki za pomoc, ' + S.me.name + '!' : 'Dzwoni do Ciebie ' + r.player.name + '!');
     setText($('phone-text'), q ? q.text : '');
+    setQuestionImage('phone-img', q);
     const pick = sentAns ? sentAns.letter : ui.phonePick;
     $('phone-answers').querySelectorAll('.p-ans').forEach((b) => {
       const l = b.dataset.letter;
       const txt = q ? q.answers[l] : null;
       const removed = q ? q.removed.includes(l) : false;
       setText(b.querySelector('.lz-text'), txt || '');
+      Milion.setAnswerImage(b.querySelector('.lz-in'), txt != null && q.answerImages ? q.answerImages[l] : null, 'Zdjęcie odpowiedzi ' + l);
       b.classList.toggle('lz--gone', removed);
       b.classList.toggle('is-empty', txt == null);
       b.classList.toggle('lz--selected', pick === l);
@@ -845,8 +851,8 @@
     const win = S.phase === 'WIN';
     const zero = !win && amount === 0;
     setIcon($('final-ico'), win ? 'star' : 'trophy');
-    setText($('final-kicker'), win ? 'Milion!' : fin && fin.reason === 'walkAway' ? 'Gracz rezygnuje' : 'Koniec gry gracza');
-    // Przy 0 zł bez wielkiego „0 zł” – liczy się, jak daleko doszedł
+    setText($('final-kicker'), win ? 'Cała drabinka!' : fin && fin.reason === 'walkAway' ? 'Gracz rezygnuje' : 'Koniec gry gracza');
+    // Przy zerze bez wielkiego „0 pkt” – liczy się, jak daleko doszedł
     setText($('final-title'), !r ? '' : zero ? (mePlays ? 'Brawa za odwagę!' : 'Brawa dla: ' + r.player.name) : (mePlays ? 'Wygrywasz' : r.player.name + ' wygrywa'));
     setText($('final-amount'), zero ? '' : money(amount));
     show($('final-amount'), !zero);
@@ -881,7 +887,7 @@
     const ol = $('end-hist');
     ol.textContent = '';
     const hist = S.history || [];
-    const why = { walkAway: 'rezygnacja', win: 'milion!' };
+    const why = { walkAway: 'rezygnacja', win: 'cała drabinka!' };
     hist.forEach((h, i) => {
       ol.append(li((i + 1) + '.', h.name + (why[h.reason] ? ' – ' + why[h.reason] : ''), money(h.amount)));
     });
@@ -927,6 +933,22 @@
   setInterval(tickNow, 200);
 
   // ---------- Dopasowanie fontu (bez przewijania w trakcie pytania) ----------
+  // Zdjęcie do pytania pod treścią pytania (telefony: typowanie, głosowanie, telefon do przyjaciela).
+  function setQuestionImage(id, q) {
+    const fig = $(id);
+    const u = q ? Milion.imageUrl(q.image) : null;
+    fig.classList.toggle('hidden', !u);
+    const img = fig.querySelector('img');
+    if (u && img.getAttribute('src') !== u) img.setAttribute('src', u);
+  }
+  // Zdjęcia wczytują się po renderze – wtedy jeszcze raz dopasowujemy widok do ekranu.
+  let imgFitTimer = null;
+  document.addEventListener('load', (e) => {
+    if (!e.target || e.target.tagName !== 'IMG') return;
+    clearTimeout(imgFitTimer);
+    imgFitTimer = setTimeout(() => { if (currentView) fit($('v-' + currentView)); }, 30);
+  }, true);
+
   function fit(view) {
     if (!view || !view.classList.contains('view--fit')) return;
     let k = 1;

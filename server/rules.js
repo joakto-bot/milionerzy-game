@@ -36,7 +36,7 @@ const DEFAULT_LADDER = deepFreeze([
 ].map(([amount, safe]) => ({ amount, safe })));
 
 const DEFAULT_SETTINGS = deepFreeze({
-  currency: 'zł',
+  currency: 'pkt',
   lifelines: ['fifty', 'audience', 'phone'],
   fffSeconds: 20,          // eliminacje „ułóż w kolejności”
   fffSingleSeconds: 12,    // eliminacje „jedna odpowiedź”
@@ -60,6 +60,12 @@ const SETTING_RANGES = deepFreeze({
 });
 const BOOL_SETTINGS = deepFreeze(['audienceLive', 'suspenseByLevel', 'sounds']);
 const CURRENCY_MAX = 10;
+// Nagrody to punkty, nie pieniądze: jednostki walut są niedozwolone (gracze nie mogą pomyśleć,
+// że grają o prawdziwe pieniądze). Zastępujemy je domyślną jednostką.
+const MONEY_UNIT_RE = /^(zł|zl|złoty|złote|złotych|złotówek|złotówki|pln|gr|grosz|grosze|groszy|€|eur|euro|\$|usd|dolar|dolary|dolarów|£|gbp|funt|funty|funtów|chf|frank|franki|kč|czk|uah|hrywna|hrywny|hrywien)\.?$/i;
+function isMoneyUnit(v) { return typeof v === 'string' && MONEY_UNIT_RE.test(v.trim()); }
+// Nagroda na szczeblu może być tekstem (np. „Szóstka”, „10 min wcześniej na przerwę”).
+const PRIZE_LABEL_MAX = 24;
 
 // Uczestnicy.
 const PLAYER_NAME_MAX = 20;
@@ -72,7 +78,7 @@ function levelForRung(rung, n) {
   return Math.round(LEVEL_MIN + ((r - 1) * (LEVEL_MAX - LEVEL_MIN)) / (n - 1));
 }
 
-// Kwoty dla pytania na szczeblu `level` (1…n): bieżąca, po błędzie, o co gra.
+// Nagrody (wartości szczebli) dla pytania na szczeblu `level` (1…n): bieżąca, po błędzie, o co gra.
 function winningsFor(ladder, level, answeredCorrectly) {
   const reached = answeredCorrectly ? level : level - 1;
   const current = reached > 0 ? ladder[reached - 1].amount : 0;
@@ -95,6 +101,6 @@ function suspenseMs(settings, level, n) {
 module.exports = {
   LETTERS, LIFELINES, LEVEL_MIN, LEVEL_MAX, LIMITS, MIN_QUESTIONS, MIN_FFF,
   LADDER_MIN, LADDER_MAX, AMOUNT_MIN, AMOUNT_MAX, DEFAULT_LADDER, DEFAULT_SETTINGS,
-  SETTING_RANGES, BOOL_SETTINGS, CURRENCY_MAX, PLAYER_NAME_MAX, MAX_PLAYERS,
-  levelForRung, winningsFor, suspenseMs,
+  SETTING_RANGES, BOOL_SETTINGS, CURRENCY_MAX, PLAYER_NAME_MAX, MAX_PLAYERS, PRIZE_LABEL_MAX,
+  isMoneyUnit, levelForRung, winningsFor, suspenseMs,
 };

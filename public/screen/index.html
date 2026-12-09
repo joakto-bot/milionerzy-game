@@ -110,7 +110,7 @@
           <div class="g-card ready-card" id="readyCard">
             <div class="ready-no" id="readyNo"></div>
             <div class="ready-amt" id="readyAmt"></div>
-            <div class="ready-safe" id="readySafe">★ kwota gwarantowana</div>
+            <div class="ready-safe" id="readySafe">★ nagroda gwarantowana</div>
             <div class="ready-note" id="readyNote"></div>
           </div>
           <div class="g-card final-card" id="finalCard">
@@ -125,14 +125,18 @@
               <ol class="board-list" id="finalLbList"></ol>
             </div>
           </div>
-          <div class="safe-banner" id="safeBanner"><div class="safe-lbl">★ Kwota gwarantowana ★</div><div class="safe-amt" id="safeAmt"></div><div class="safe-sub">tych pieniędzy już nie stracisz</div></div>
+          <div class="safe-banner" id="safeBanner"><div class="safe-lbl">★ Nagroda gwarantowana ★</div><div class="safe-amt" id="safeAmt"></div><div class="safe-sub">tej nagrody już nie stracisz</div></div>
 
           <!-- logo w tle pustego pola nad pytaniem (nakładki kół pojawiają się nad nim) -->
           <div class="g-logo" id="gLogo" aria-hidden="true"><img src="/assets/logo" alt=""></div>
 
           <!-- nakładki kół i obrazek pytania -->
           <div class="g-over" id="gOver">
-            <div class="q-image hidden" id="qImageBox"><img id="qImage" alt=""></div>
+            <!-- zdjęcie pytania i zdjęcia odpowiedzi – na środku, w złotych ramkach -->
+            <div class="q-media hidden" id="qMedia">
+              <figure class="media q-image hidden" id="qImageBox"><div class="media-frame"><div class="media-mat"><img id="qImage" alt=""></div></div></figure>
+              <div class="q-gallery" id="qGallery"></div>
+            </div>
             <div class="ov ov-aud frame-box" id="ovAud">
               <div class="ov-head"><span class="ov-title">Pytanie do publiczności</span><span class="ov-clock" id="audClock"></span></div>
               <div class="aud-bars" id="audBars"></div>
@@ -202,6 +206,7 @@
             <li><b>Dołącz:</b> zeskanuj kod QR albo wejdź na <span class="r-hl" id="rJoin"></span> i wpisz PIN <span class="r-hl" id="rPin"></span>.</li>
             <li><b>Eliminacje:</b> najszybsza w pełni poprawna odpowiedź na telefonie daje miejsce na gorącym fotelu.</li>
             <li><b>Drabinka:</b> <span id="rLadder"></span> <span id="rSafe"></span></li>
+            <li><b>Nagrody:</b> gramy o punkty i nagrody z drabinki – to nie są prawdziwe pieniądze.</li>
             <li><b>Koła ratunkowe:</b> <span id="rLifelines"></span></li>
             <li><b>Publiczność typuje:</b> zanim gracz zaznaczy odpowiedź, obstaw ją na telefonie. Trafienie = 10 pkt × numer pytania. Najlepsi typerzy trafiają na ekran.</li>
           </ol>

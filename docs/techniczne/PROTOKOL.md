@@ -47,7 +47,8 @@ Zestaw w bazie (`question_sets.data_json`) i w imporcie/eksporcie JSON:
       "correct": "B",
       "fiftyRemove": ["A", "D"],   // opcjonalnie; 2 błędne litery; brak = losowo
       "note": "Ciekawostka",       // opcjonalnie; widzi prowadzący po odkryciu
-      "image": null }              // opcjonalnie; URL obrazka
+      "image": "/uploads/3f…a1.jpg",            // opcjonalnie; zdjęcie do pytania (http(s):// albo ścieżka od /)
+      "answerImages": { "A": "/uploads/…png" } } // opcjonalnie; zdjęcia odpowiedzi – tylko litery ze zdjęciem
   ],
   "fff": [
     { "id": "f1", "type": "order", "text": "Ułóż od najmniejszego:",
@@ -57,6 +58,7 @@ Zestaw w bazie (`question_sets.data_json`) i w imporcie/eksporcie JSON:
   ]
 }
 ```
+- Zdjęcia: `image` i `answerImages` przyjmują adres `http(s)://…` albo ścieżkę od `/` (np. `/uploads/…` z `POST /api/uploads`). Odpowiedź ze zdjęciem może mieć pusty tekst (zdjęcie jest wtedy odpowiedzią); bez zdjęcia tekst jest wymagany. Eliminacje nie mają zdjęć.
 - `level` 1–12 (trudność). Gra losuje na każdy szczebel pytanie o tym poziomie, nieużyte w tej grze; gdy brak – najbliższy poziom. Gra wymaga ≥ 12 pytań i ≥ 1 pytania eliminacyjnego.
 - `id` nadaje serwer, jeśli brak.
 
@@ -70,8 +72,9 @@ Zestaw w bazie (`question_sets.data_json`) i w imporcie/eksporcie JSON:
 ```jsonc
 {
   "ladder": [ { "amount": 500, "safe": false }, { "amount": 1000, "safe": true }, … ],   // domyślnie 12 szczebli z PLAN.md
+  // nagrody tekstowe: { "amount": 1, "label": "Plusik" }, { "amount": 2, "label": "Szóstka", "safe": true }, …
   "settings": {
-    "currency": "zł",
+    "currency": "pkt",           // jednostka nagród liczbowych; waluty (zł, PLN, €, $ …) są odrzucane
     "lifelines": ["fifty", "audience", "phone"],
     "fffSeconds": 20,
     "audienceSeconds": 20,
@@ -82,6 +85,8 @@ Zestaw w bazie (`question_sets.data_json`) i w imporcie/eksporcie JSON:
   }
 }
 ```
+
+**Nagrody to punkty, nie pieniądze.** `amount` (liczba całkowita, rosnąca) służy tylko do logiki gry: kolejność, wygrana, historia. Ekrany pokazują `label` szczebla (1–24 znaki, np. „Szóstka”), a bez niego liczbę z jednostką `currency` (domyślnie `pkt`). Panel organizatora przy nagrodach tekstowych wysyła `amount = 1, 2, 3…`. Serwer odrzuca walutę w `currency` (błąd w `settings.currency`) i w tekście szczebla (np. „100 zł” → błąd w `ladder[i].label`). Gry zapisane wcześniej ze „zł” po wczytaniu pokazują „pkt”.
 
 ## 4. Socket.IO – połączenie
 
@@ -143,7 +148,7 @@ Typy `fx`: `joined {name}`, `fffStart`, `fffAnswer {count}`, `fffResults`, `winn
 | `lock` | – | `Q_SELECTED` | ostateczna odpowiedź → `Q_LOCKED` |
 | `reveal` | – | `Q_LOCKED` | `fx revealing`, po `revealDelayMs` → `Q_REVEAL` + `fx reveal` |
 | `next` | – | `Q_REVEAL` | dobrze i < 12 → `Q_READY` (+1); dobrze i 12 → `WIN`; źle → `GAME_OVER` |
-| `walkAway` | – | `Q_READY`…`Q_SELECTED` | → `GAME_OVER` (zabiera bieżącą kwotę) |
+| `walkAway` | – | `Q_READY`…`Q_SELECTED` | → `GAME_OVER` (zabiera bieżącą nagrodę) |
 | `replaceQuestion` | – | `Q_READY`…`Q_SELECTED` | inne pytanie z tego poziomu, stan pytania od nowa (`Q_READY`) |
 | `undo` | – | `Q_SELECTED`, `Q_LOCKED` | cofa ostatnie `select`/`lock` |
 | `fifty` | – | `Q_ANSWERS` (4 pokazane), `Q_SELECTED` | usuwa 2 błędne |
@@ -175,8 +180,8 @@ Fazy: `PAIRING` (tylko niesparowane urządzenie), `LOBBY`, `FFF_QUESTION`, `FFF_
   "game": {
     "id": "g_…", "pin": "482193", "joinUrl": "https://…/play?pin=482193",
     "qr": "data:image/svg+xml;base64,…",   // QR do joinUrl – tylko host i screen, tylko w LOBBY
-    "currency": "zł",
-    "ladder": [ { "amount": 500, "safe": false }, … ],
+    "currency": "pkt",
+    "ladder": [ { "amount": 500, "safe": false }, … ],   // szczebel może mieć "label" – tekst nagrody
     "lifelines": ["fifty", "audience", "phone"],
     "settings": { … },               // rozdz. 3
     "joinLocked": false
@@ -206,8 +211,9 @@ Fazy: `PAIRING` (tylko niesparowane urządzenie), `LOBBY`, `FFF_QUESTION`, `FFF_
     "level": 7,                     // bieżący szczebel 1–12
     "question": {                   // host: od Q_READY; pozostali: od Q_SHOWN; null gdy brak
       "text": "…",
-      "image": null,
+      "image": null,                // zdjęcie do pytania (albo null)
       "answers": { "A": "…", "B": "…", "C": null, "D": null },   // host: zawsze wszystkie; reszta: tylko pokazane (null = jeszcze nie)
+      "answerImages": { "A": "/uploads/…", "B": null, "C": null, "D": null },   // jak answers: zdjęcie wychodzi razem z odpowiedzią
       "shownCount": 2,              // ile odpowiedzi pokazano (0–4)
       "removed": [],                // litery usunięte przez 50:50
       "proposal": "B",              // propozycja z tabletu (host, seat)
@@ -258,6 +264,7 @@ Fazy: `PAIRING` (tylko niesparowane urządzenie), `LOBBY`, `FFF_QUESTION`, `FFF_
 | `PUT /api/sets/:id` | zapis całego zestawu (format z rozdz. 2); 423 gdy zablokowany; 400 z listą błędów walidacji |
 | `DELETE /api/sets/:id` | 423 gdy zablokowany |
 | `POST /api/sets/:id/duplicate` | kopia |
+| `POST /api/uploads` | ciało = surowy plik zdjęcia (JPG, PNG, GIF, WebP; typ rozpoznawany po bajtach, SVG odrzucany), najwyżej 8 MB → `201 { url: "/uploads/<skrót>.<roz>" }`; 415 – nie obrazek, 413 – za duży; limit 120/min |
 | `POST /api/sets/import` | body: `{ name, format: 'json'\|'csv', content }` → `{ id, questionCount, fffCount }` (bez treści – „import na ślepo”) |
 | `GET /api/sets/:id/export?format=json\|csv` | plik do pobrania; 423 gdy zablokowany |
 | `POST /api/games {setId, ladder?, settings?}` | `{ id, pin, hostUrl, joinUrl }`; `hostUrl` = `${PUBLIC_URL}/host?t=<hostToken>` |

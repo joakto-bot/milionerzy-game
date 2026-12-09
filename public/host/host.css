@@ -188,7 +188,9 @@ body[data-phase="FFF_QUESTION"] .fff-answers { font-size: 24px; }
 .q-warn--rules { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--c-text); background: rgba(242,181,68,.14); border: 1px solid var(--c-gold); }
 .q-warn--rules .btn--sm { min-height: 28px; padding: 2px 10px; font-size: 14px; }
 .q-text { font-size: 24px; font-weight: 600; line-height: 1.2; min-height: 2.4em; overflow-wrap: anywhere; }
-.q-img { display: block; max-height: 90px; width: auto; margin-top: 4px; }
+.q-img-frame { display: table; margin-top: 8px; padding: 3px; background: linear-gradient(155deg, #FFF6D2 0%, #F2B544 30%, #A8721A 60%, #F7D88A 100%); box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+.q-img { display: block; max-height: 150px; max-width: 100%; width: auto; background: #0B1650; }
+.q-ans .ans-img { height: 44px; max-width: 90px; }
 .q-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
 .q-ans { height: 54px; }
 .q-ans .lz-in { padding: 0 12px 0 16px; gap: 8px; }

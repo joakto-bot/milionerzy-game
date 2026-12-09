@@ -510,7 +510,7 @@ describe('gry', () => {
     assert.equal(call.ladder.length, 12);
     assert.deepEqual(call.ladder[1], { amount: 1000, safe: true });
     assert.deepEqual(call.ladder[6], { amount: 40000, safe: true });
-    assert.equal(call.settings.currency, 'zł');
+    assert.equal(call.settings.currency, 'pkt');
     assert.deepEqual(call.settings.lifelines, ['fifty', 'audience', 'phone']);
     assert.equal(call.settings.revealDelayMs, 2500);
 
@@ -531,7 +531,7 @@ describe('gry', () => {
     assert.equal(one.json.phase, 'LOBBY');
     assert.equal(one.json.rounds[0].name, 'Ola');
     assert.equal(one.json.players, 3);
-    assert.equal(one.json.currency, 'zł');
+    assert.equal(one.json.currency, 'pkt');
     assert.equal(one.json.setName, 'Do gry');
     assert.equal(one.json.ownerId, undefined);
     assert.equal(list.json[0].players, 3);
@@ -596,6 +596,23 @@ describe('gry', () => {
     assert.ok(paths.includes('settings.lifelines'));
     assert.ok(paths.includes('settings.phoneSeconds'));
     assert.equal((await c.post('/api/games', { setId, ladder: [{ amount: 1 }] })).status, 400);
+  });
+
+  test('nagrody: tekst na szczeblu przechodzi, waluta (zł, €) jest odrzucana', async () => {
+    const ladder = [{ amount: 1, label: 'Plusik' }, { amount: 2, label: 'Szóstka', safe: true }, { amount: 3, label: '  Wolne  od pracy domowej ' }];
+    const r = await c.post('/api/games', { setId, ladder, settings: { currency: 'pkt' } });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    const call = t.ctx.games.calls.filter((x) => x[0] === 'create').pop()[1];
+    assert.deepEqual(call.ladder.map((s) => s.label), ['Plusik', 'Szóstka', 'Wolne od pracy domowej']);
+    await c.post(`/api/games/${r.json.id}/end`);
+    for (const currency of ['zł', 'PLN', '€', 'złotych', 'zl']) {
+      const bad = await c.post('/api/games', { setId, settings: { currency } });
+      assert.equal(bad.status, 400, currency);
+      assert.deepEqual(bad.json.errors.map((e) => e.path), ['settings.currency']);
+    }
+    const money = await c.post('/api/games', { setId, ladder: [{ amount: 1, label: '100 zł' }, { amount: 2 }, { amount: 3 }] });
+    assert.equal(money.status, 400);
+    assert.deepEqual(money.json.errors.map((e) => e.path), ['ladder[0].label']);
   });
 
   test('za mały zestaw → 400 SET_TOO_SMALL; brak zestawu → 404', async () => {
