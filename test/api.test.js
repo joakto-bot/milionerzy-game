@@ -111,9 +111,16 @@ describe('logowanie i sesja', () => {
     assert.ok(u);
     assert.match(u.password_hash, /^scrypt\$\d+\$\d+\$\d+\$[^$]+\$[^$]+$/);
     const sets = t.db.sets.list(u.id);
-    assert.equal(sets.length, 1);
-    assert.ok(sets[0].questionCount >= 12);
-    assert.ok(sets[0].fffCount >= 1);
+    assert.equal(sets.length, 3);
+    for (const x of sets) { assert.ok(x.questionCount >= 12); assert.ok(x.fffCount >= 1); }
+    assert.ok(t.db.sets.get(sets[0].id).data.questions.every((q) => q.category));
+  });
+
+  test('starsze konto dostaje nowe zestawy raz, a usunięte nie wracają', () => {
+    const id = t.db.users.create('dawne', 'x'), names = () => t.db.sets.list(id).map((x) => x.name);
+    t.db.users.setSamples(id, ['przyklad.json']); // tak wygląda konto po zmianie bazy
+    assert.equal(auth.giveSamples(t.ctx, id), 2); assert.equal(names().length, 2);
+    t.db.sets.delete(t.db.sets.list(id)[0].id); assert.equal(auth.giveSamples(t.ctx, id), 0); assert.equal(names().length, 1);
   });
 
   test('bez sesji: /me i /sets → 401', async () => {

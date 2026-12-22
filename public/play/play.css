@@ -100,6 +100,9 @@ button { touch-action: manipulation; -webkit-user-select: none; user-select: non
 /* ---------- Pola (.lz--auto ze style.css – wysokość rośnie z treścią) ---------- */
 
 .p-q > .lz-in { padding: calc(12px * var(--k)) 16px; justify-content: center; text-align: center; }
+.p-qcat { margin: 0; text-align: center; font-size: 16px; font-weight: 700; color: var(--c-gold); }
+.p-qcat:empty { display: none; }
+@media (max-height: 640px) { .p-qcat { display: none; } }
 .p-q-text { margin: 0; font-size: calc(22px * var(--k)); font-weight: 700; line-height: 1.22; overflow-wrap: anywhere; }
 
 /* Odpowiedzi – lista pionowa ze złotą szyną */

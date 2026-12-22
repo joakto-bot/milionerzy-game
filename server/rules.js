@@ -15,6 +15,7 @@ const LIMITS = deepFreeze({
   question: 300,
   answer: 120,
   note: 400,
+  category: 30,
   image: 500,
   questions: 1000,
   fff: 200,
@@ -50,6 +51,7 @@ const DEFAULT_SETTINGS = deepFreeze({
   auto: false,             // gra prowadzi się sama (bez prowadzącego)
   online: false,           // każdy u siebie, bez projektora; zawsze razem z `auto`
   lektor: false,           // głos czyta pytania; domyślnie włącza się razem z `auto`
+  jezyk: 'pl',             // w jakim języku mówi lektor: pl, en, de
   answerSeconds: 45,       // czas na odpowiedź, gdy gra prowadzi się sama
 });
 
@@ -64,6 +66,7 @@ const SETTING_RANGES = deepFreeze({
   answerSeconds: [15, 180, 'Czas na odpowiedź w grze bez prowadzącego (s)'],
 });
 const BOOL_SETTINGS = deepFreeze(['audienceLive', 'suspenseByLevel', 'sounds', 'auto', 'online', 'lektor']);
+const JEZYKI = deepFreeze(['pl', 'en', 'de']);
 const CURRENCY_MAX = 10;
 // Nagrody to punkty, nie pieniądze: jednostki walut są niedozwolone (gracze nie mogą pomyśleć,
 // że grają o prawdziwe pieniądze). Zastępujemy je domyślną jednostką.
@@ -106,6 +109,6 @@ function suspenseMs(settings, level, n) {
 module.exports = {
   LETTERS, LIFELINES, LEVEL_MIN, LEVEL_MAX, LIMITS, MIN_QUESTIONS, MIN_FFF,
   LADDER_MIN, LADDER_MAX, AMOUNT_MIN, AMOUNT_MAX, DEFAULT_LADDER, DEFAULT_SETTINGS,
-  SETTING_RANGES, BOOL_SETTINGS, CURRENCY_MAX, PLAYER_NAME_MAX, MAX_PLAYERS, PRIZE_LABEL_MAX,
+  SETTING_RANGES, BOOL_SETTINGS, JEZYKI, CURRENCY_MAX, PLAYER_NAME_MAX, MAX_PLAYERS, PRIZE_LABEL_MAX,
   isMoneyUnit, levelForRung, winningsFor, suspenseMs,
 };

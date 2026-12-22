@@ -28,6 +28,7 @@ const HEADER_ALIASES = {
   odpowiedza: 'A', odpowiedzb: 'B', odpowiedzc: 'C', odpowiedzd: 'D',
   poprawna: 'poprawna', poprawnaodpowiedz: 'poprawna', odpowiedz: 'poprawna', correct: 'poprawna', kolejnosc: 'poprawna',
   usun5050: 'usun5050', '5050': 'usun5050', fifty: 'usun5050', fiftyremove: 'usun5050',
+  kategoria: 'kategoria', dzial: 'kategoria', category: 'kategoria',
   notatka: 'notatka', ciekawostka: 'notatka', note: 'notatka', uwagi: 'notatka',
   zdjecie: 'img', obrazek: 'img', image: 'img', zdjeciepytania: 'img',
   zdjeciea: 'imgA', zdjecieb: 'imgB', zdjeciec: 'imgC', zdjecied: 'imgD',
@@ -110,15 +111,18 @@ function setToCsv(data, opts) {
     const ai = (q && q.answerImages) || {};
     return [(q && q.image) || '', ai.A || '', ai.B || '', ai.C || '', ai.D || ''];
   };
-  const rows = [withImages ? HEADER.concat(IMAGE_HEADER) : HEADER];
+  // Tak samo kolumna kategorii.
+  const withCat = qs.some((q) => q.category);
+  const catCell = (q) => (withCat ? [(q && q.category) || ''] : []);
+  const rows = [HEADER.concat(withCat ? ['kategoria'] : [], withImages ? IMAGE_HEADER : [])];
   for (const q of qs) {
     rows.push(['pytanie', q.level, q.text, q.answers.A, q.answers.B, q.answers.C, q.answers.D,
-      q.correct || '', (q.fiftyRemove || []).join(''), q.note || ''].concat(imgCells(q)));
+      q.correct || '', (q.fiftyRemove || []).join(''), q.note || ''].concat(catCell(q), imgCells(q)));
   }
   for (const f of (data && data.fff) || []) {
     const ans = f.answers || {};
-    if (f.type === 'single') rows.push(['eliminacja', '', f.text, ans.A, ans.B, ans.C, ans.D, f.correct || '', '', ''].concat(imgCells(null)));
-    else rows.push(['kolejnosc', '', f.text, ans.A, ans.B, ans.C, ans.D, (f.order || []).join(''), '', ''].concat(imgCells(null)));
+    if (f.type === 'single') rows.push(['eliminacja', '', f.text, ans.A, ans.B, ans.C, ans.D, f.correct || '', '', ''].concat(catCell(null), imgCells(null)));
+    else rows.push(['kolejnosc', '', f.text, ans.A, ans.B, ans.C, ans.D, (f.order || []).join(''), '', ''].concat(catCell(null), imgCells(null)));
   }
   return serialize(rows, opts);
 }
@@ -165,6 +169,7 @@ function csvToRaw(text) {
         correct: get(cells, 'poprawna'),
         fiftyRemove: get(cells, 'usun5050'),
         note: get(cells, 'notatka'),
+        category: get(cells, 'kategoria'),
         image: get(cells, 'img'),
         answerImages: { A: get(cells, 'imgA'), B: get(cells, 'imgB'), C: get(cells, 'imgC'), D: get(cells, 'imgD') },
       });
@@ -181,7 +186,7 @@ function csvToRaw(text) {
 
 const FIELD_LABELS = {
   level: 'poziom', text: 'pytanie', correct: 'poprawna', order: 'poprawna', fiftyRemove: 'usun5050',
-  note: 'notatka', image: 'zdjecie', 'answerImages.A': 'zdjecie_A', 'answerImages.B': 'zdjecie_B',
+  note: 'notatka', category: 'kategoria', image: 'zdjecie', 'answerImages.A': 'zdjecie_A', 'answerImages.B': 'zdjecie_B',
   'answerImages.C': 'zdjecie_C', 'answerImages.D': 'zdjecie_D', answers: 'odpowiedzi', 'answers.A': 'A', 'answers.B': 'B', 'answers.C': 'C', 'answers.D': 'D', type: 'typ',
 };
 

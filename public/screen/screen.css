@@ -138,6 +138,9 @@ body.show-ui .start-show.is-done.can-fs { opacity: .8 !important; pointer-events
 .q-row { padding: 0 60px; }
 .q-row::before { height: 3px; margin-top: -1.5px; }
 .q-box { --cut: 26px; height: 196px; }
+.q-row:has(.q-cat) { position: relative; }
+.q-cat { position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); z-index: 2; padding: 6px 26px; background: var(--c-gold); color: #14100a; font-size: 26px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.q-cat:empty { display: none; }
 .q-box .lz-in { justify-content: center; text-align: center; padding: 14px 56px; }
 .q-text { display: block; text-wrap: balance; font-size: 48px; font-weight: 600; line-height: 1.17; overflow-wrap: anywhere; }
 .answers { gap: 18px; }

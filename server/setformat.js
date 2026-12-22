@@ -7,7 +7,7 @@
 const {
   LETTERS, LEVEL_MIN, LEVEL_MAX, LIMITS, MIN_QUESTIONS, MIN_FFF, LIFELINES,
   DEFAULT_LADDER, DEFAULT_SETTINGS, LADDER_MIN, LADDER_MAX, AMOUNT_MIN, AMOUNT_MAX,
-  SETTING_RANGES, BOOL_SETTINGS, CURRENCY_MAX, PRIZE_LABEL_MAX, isMoneyUnit,
+  SETTING_RANGES, BOOL_SETTINGS, JEZYKI, CURRENCY_MAX, PRIZE_LABEL_MAX, isMoneyUnit,
 } = require('./rules');
 
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
@@ -154,6 +154,8 @@ function normalizeQuestion(raw, path, errors) {
     }
   }
 
+  const category = checkText(errors, `${path}.category`, raw.category, { label: 'Kategoria', max: LIMITS.category });
+  if (category) q.category = category;
   const note = checkText(errors, `${path}.note`, raw.note, { label: 'Notatka', max: LIMITS.note, keepNewlines: true });
   if (note) q.note = note;
 
@@ -303,6 +305,10 @@ function validateGameConfig(input = {}) {
     if (src[key] === undefined) continue;
     if (typeof src[key] !== 'boolean') errors.push({ path: `settings.${key}`, message: `${key}: wartość tak/nie.` });
     else settings[key] = src[key];
+  }
+  if (src.jezyk !== undefined) {
+    if (JEZYKI.includes(src.jezyk)) settings.jezyk = src.jezyk;
+    else errors.push({ path: 'settings.jezyk', message: 'Język lektora: dozwolone pl, en, de.' });
   }
   return { ok: errors.length === 0, ladder, settings, errors };
 }

@@ -5,7 +5,7 @@
 
   const LETTERS = ['A', 'B', 'C', 'D'];
   const LEVELS = 12;
-  const LIMITS = { name: 100, question: 300, answer: 120, note: 400 };
+  const LIMITS = { name: 100, question: 300, answer: 120, note: 400, category: 30 };
   const MAX_FILE = 1.5 * 1024 * 1024;
   const PRIZE_MAX = 24;                  // tekst nagrody na szczeblu
   const MAX_UPLOAD = 8 * 1024 * 1024;   // limit serwera na jedno zdjęcie
@@ -18,7 +18,7 @@
   const DEFAULT_SETTINGS = {
     currency: 'pkt', lifelines: ['fifty', 'audience', 'phone'], fffSeconds: 20, fffSingleSeconds: 12, fffRevealMs: 6000,
     audienceSeconds: 20, phoneSeconds: 30, audienceLive: true, revealDelayMs: 2500, suspenseByLevel: true, sounds: true,
-    auto: false, online: false, lektor: false, answerSeconds: 45,
+    auto: false, online: false, lektor: false, jezyk: 'pl', answerSeconds: 45,
   };
   const LIFELINE_NAMES = { fifty: '50:50', audience: 'Pytanie do publiczności', phone: 'Telefon do przyjaciela' };
   const PHASES = {
@@ -677,6 +677,7 @@
             markDirty(); rerenderCard(q, id + ':fiftyRemove:' + L);
           },
         })),
+      edText(q, 'category', 'Kategoria (opcjonalnie, gracze widzą ją nad pytaniem)', { max: LIMITS.category }),
       edText(q, 'note', 'Notatka / ciekawostka (opcjonalnie, prowadzący widzi ją po odkryciu)', { max: LIMITS.note, multiline: true, rows: 2 }));
     editor.cards.set(q, card);
     return card;
@@ -1099,6 +1100,8 @@
     const liveCb = h('input', { type: 'checkbox', checked: st.audienceLive });
     const soundCb = h('input', { type: 'checkbox', checked: st.sounds });
     const readCb = h('input', { type: 'checkbox', checked: st.lektor });
+    const langSel = h('select', { id: 'ng-lang' }, [['pl', 'Polski'], ['en', 'Angielski'], ['de', 'Niemiecki']].map(([value, text]) => h('option', { value, text })));
+    langSel.value = ['pl', 'en', 'de'].includes(st.jezyk) ? st.jezyk : 'pl';
     const modeSel = h('select', { id: 'ng-mode' },
       h('option', { value: 'host', text: 'W sali, prowadzi człowiek' }),
       h('option', { value: 'auto', text: 'W sali, gra prowadzi się sama' }),
@@ -1112,6 +1115,7 @@
     const setCardSettings = h('section', { class: 'card ng-card', 'aria-labelledby': 'ng-set2' },
       h('h2', { class: 'label', id: 'ng-set2', text: '3. Ustawienia' }),
       field('Jak gracie', modeSel),
+      field('Język lektora', langSel, { hint: 'W tym języku lektor prowadzi grę. Pytanie zapisane po polsku, angielsku albo niemiecku czyta w jego języku.' }),
       lifeBox,
       h('div', { class: 'num-grid' },
         answerField,
@@ -1149,6 +1153,7 @@
           audienceLive: liveCb.checked,
           sounds: soundCb.checked,
           lektor: readCb.checked,
+          jezyk: langSel.value,
           auto: modeSel.value !== 'host',
           online: modeSel.value === 'online',
           answerSeconds: Math.round(Number(answerIn.value)),

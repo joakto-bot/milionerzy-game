@@ -1,0 +1,31 @@
+{"name":"Polska: historia, przyroda, kultura","questions":[
+{"level":1,"category":"Symbole","text":"Jakie kolory ma flaga Polski?","answers":{"A":"Biały i czerwony","B":"Biały i niebieski","C":"Czerwony i żółty","D":"Czarny i biały"},"correct":"A"},
+{"level":1,"category":"Symbole","text":"Jaki ptak jest w godle Polski?","answers":{"A":"Orzeł","B":"Sokół","C":"Bocian","D":"Łabędź"},"correct":"A"},
+{"level":2,"category":"Geografia","text":"Nad jakim morzem leży Polska?","answers":{"A":"Nad Północnym","B":"Nad Śródziemnym","C":"Nad Czarnym","D":"Nad Bałtyckim"},"correct":"D"},
+{"level":2,"category":"Legendy","text":"Kto według legendy mieszkał w jamie pod Wawelem?","answers":{"A":"Bazyliszek","B":"Złota kaczka","C":"Lew","D":"Smok"},"correct":"D","note":"Bazyliszek i złota kaczka to legendy warszawskie."},
+{"level":3,"category":"Geografia","text":"W którym mieście stoi zamek na Wawelu?","answers":{"A":"W Malborku","B":"W Krakowie","C":"W Lublinie","D":"W Warszawie"},"correct":"B"},
+{"level":3,"category":"Literatura","text":"Kto napisał wiersz „Lokomotywa”?","answers":{"A":"Adam Mickiewicz","B":"Aleksander Fredro","C":"Jan Brzechwa","D":"Julian Tuwim"},"correct":"D"},
+{"level":4,"category":"Tradycja","text":"Jakim tańcem zwykle zaczyna się studniówka?","answers":{"A":"Krakowiakiem","B":"Oberkiem","C":"Kujawiakiem","D":"Polonezem"},"correct":"D","note":"Poloneza wpisano w 2023 roku na listę niematerialnego dziedzictwa UNESCO."},
+{"level":4,"category":"Przyroda","text":"W jakich górach leży Morskie Oko?","answers":{"A":"W Karkonoszach","B":"W Pieninach","C":"W Bieszczadach","D":"W Tatrach"},"correct":"D"},
+{"level":5,"category":"Historia","text":"Który król według powiedzenia zastał Polskę drewnianą, a zostawił murowaną?","answers":{"A":"Zygmunt Stary","B":"Władysław Jagiełło","C":"Stefan Batory","D":"Kazimierz Wielki"},"correct":"D"},
+{"level":5,"category":"Przyroda","text":"Jak nazywa się największe jezioro w Polsce?","answers":{"A":"Śniardwy","B":"Łebsko","C":"Hańcza","D":"Mamry"},"correct":"A"},
+{"level":6,"category":"Sport","text":"W którym mieście rozegrano finał piłkarskich mistrzostw Europy w 2012 roku?","answers":{"A":"W Kijowie","B":"W Warszawie","C":"We Lwowie","D":"W Gdańsku"},"correct":"A","note":"Turniej organizowały razem Polska i Ukraina."},
+{"level":6,"category":"Sztuka","text":"Kto namalował „Bitwę pod Grunwaldem”?","answers":{"A":"Wojciech Kossak","B":"Józef Chełmoński","C":"Jan Matejko","D":"Jacek Malczewski"},"correct":"C"},
+{"level":7,"category":"Przyroda","text":"Które jezioro jest najgłębsze w Polsce?","answers":{"A":"Hańcza","B":"Mamry","C":"Śniardwy","D":"Gopło"},"correct":"A","note":"Ma ponad 100 metrów głębokości."},
+{"level":7,"category":"Historia","text":"W którym roku Karol Wojtyła został papieżem?","answers":{"A":"1980","B":"1978","C":"1975","D":"1983"},"correct":"B"},
+{"level":8,"category":"Przyroda","text":"Który z tych parków narodowych leży nad morzem?","answers":{"A":"Ojcowski","B":"Roztoczański","C":"Słowiński","D":"Kampinoski"},"correct":"C","note":"Słynie z ruchomych wydm."},
+{"level":8,"category":"Film","text":"Kto wyreżyserował „Ziemię obiecaną” według powieści Reymonta?","answers":{"A":"Roman Polański","B":"Andrzej Wajda","C":"Krzysztof Zanussi","D":"Jerzy Hoffman"},"correct":"B"},
+{"level":9,"category":"Historia","text":"Kto był królem Polski podczas potopu szwedzkiego?","answers":{"A":"Michał Korybut Wiśniowiecki","B":"Zygmunt III Waza","C":"August II Mocny","D":"Jan II Kazimierz"},"correct":"D"},
+{"level":9,"category":"Nauka","text":"Kto w 1932 roku pierwszy złamał szyfr Enigmy?","answers":{"A":"Hugo Steinhaus","B":"Marian Rejewski","C":"Stanisław Ulam","D":"Stefan Banach"},"correct":"B","note":"Pomogli mu Jerzy Różycki i Henryk Zygalski."},
+{"level":10,"category":"Historia","text":"Kto był pierwszym prezydentem Rzeczypospolitej Polskiej?","answers":{"A":"Stanisław Wojciechowski","B":"Gabriel Narutowicz","C":"Józef Piłsudski","D":"Ignacy Mościcki"},"correct":"B","note":"Wybrano go w grudniu 1922 roku. Piłsudski był wcześniej Naczelnikiem Państwa."},
+{"level":10,"category":"Historia","text":"Kto był komendantem Westerplatte we wrześniu 1939 roku?","answers":{"A":"Henryk Sucharski","B":"Franciszek Kleeberg","C":"Władysław Raginis","D":"Stanisław Maczek"},"correct":"A"},
+{"level":11,"category":"Historia","text":"Który król Polski zginął w bitwie z Turkami w 1444 roku?","answers":{"A":"Kazimierz Jagiellończyk","B":"Władysław III","C":"Aleksander Jagiellończyk","D":"Jan Olbracht"},"correct":"B","note":"Bitwę stoczono pod Warną, stąd przydomek Warneńczyk."},
+{"level":11,"category":"Sztuka","text":"Kto zaprojektował pomnik Fryderyka Chopina w warszawskich Łazienkach?","answers":{"A":"Xawery Dunikowski","B":"Wacław Szymanowski","C":"Cyprian Godebski","D":"Bertel Thorvaldsen"},"correct":"B"},
+{"level":12,"category":"Język","text":"Gdzie zapisano zdanie uważane za najstarsze zapisane po polsku?","answers":{"A":"W Bogurodzicy","B":"W Psałterzu floriańskim","C":"W Księdze henrykowskiej","D":"W Kazaniach świętokrzyskich"},"correct":"C","note":"W przekładzie na dzisiejszy język: „Daj, niech ja pomielę, a ty odpoczywaj”."},
+{"level":12,"category":"Geografia","text":"Ile szczytów liczy Korona Gór Polski?","answers":{"A":"21","B":"35","C":"28","D":"14"},"correct":"C"}
+],"fff":[
+{"type":"order","text":"Ułóż władców od najdawniejszego:","answers":{"A":"Kazimierz Wielki","B":"Mieszko I","C":"Stanisław August Poniatowski","D":"Jan III Sobieski"},"order":["B","A","D","C"]},
+{"type":"order","text":"Ułóż miasta od północy na południe:","answers":{"A":"Zakopane","B":"Kielce","C":"Warszawa","D":"Gdańsk"},"order":["D","C","B","A"]},
+{"type":"order","text":"Ułóż miasta od największej liczby mieszkańców:","answers":{"A":"Zakopane","B":"Kraków","C":"Warszawa","D":"Gdynia"},"order":["C","B","D","A"]},
+{"type":"single","text":"Które miasto jest stolicą województwa mazowieckiego?","answers":{"A":"Warszawa","B":"Radom","C":"Płock","D":"Siedlce"},"correct":"A"}
+]}

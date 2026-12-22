@@ -2,7 +2,7 @@
    Zasada: stan z serwera decyduje o scenie (render jest deterministyczny),
    animacje dokładamy tylko przy zmianie względem poprzedniego stanu. */
 import { OKNO, powiedz } from '../shared/okno.js';
-import { polacz, glosnosc, mow, cicho } from '../shared/lektor.js';
+import { polacz, glosnosc, mow, cicho, jezyk, wJezyku as L3, wykryj } from '../shared/lektor.js';
 
 (function () {
   'use strict';
@@ -755,6 +755,7 @@ import { polacz, glosnosc, mow, cicho } from '../shared/lektor.js';
     const sameQ = !!(q && pq && pq.text === q.text && pr.level === r.level);
     if (q) {
       setText(qText, q.text);
+      setText($('gQCat'), q.category || '');
       // długie pytanie bez nakładek: wyższe pola zamiast małego fontu
       L_GAME.classList.remove('q-long');
       let qSize = fitText(qText, qText.parentNode, 52, 30, 28);
@@ -956,30 +957,32 @@ import { polacz, glosnosc, mow, cicho } from '../shared/lektor.js';
     if (!window.Sfx || !Sfx.isUnlocked() || !st.lektor || !prev) return;
     if (podlaczony !== Sfx.context()) { podlaczony = Sfx.context(); polacz(podlaczony, (on) => Sfx.duck(on)); }
     glosnosc(Sfx.isMuted() ? 0 : Sfx.getVolume());
+    jezyk(st.jezyk);
     const r = s.round, p = prev.round, ph = s.phase, weszlo = prev.phase !== ph, q = r && r.question;
-    const kto = r && r.player ? r.player.name : '';
+    const kto = r && r.player ? r.player.name : '', j = q ? wykryj(q.text) : undefined;
     if (weszlo) {
-      if (ph === 'FFF_QUESTION') return void mow('Eliminacje. ' + s.fff.text);
-      if (ph === 'INTRO_PLAYER') return void mow(kto + ', zapraszam na gorący fotel.');
-      if (ph === 'Q_READY') return void mow('Pytanie za ' + money(s.game.ladder[r.level - 1].amount) + '.');
-      if (ph === 'Q_SHOWN') return void mow(q.text, { po: true });
-      if (ph === 'Q_LOCKED') return void mow('Zaznaczamy ' + q.selected + '. Sprawdźmy.');
+      if (ph === 'FFF_QUESTION') { mow(L3('Eliminacje.', 'The qualifying round.', 'Die Vorrunde.')); return void mow(s.fff.text, { po: true, j: wykryj(s.fff.text) }); }
+      if (ph === 'INTRO_PLAYER') return void mow(L3(`${kto}, zapraszam na gorący fotel.`, `${kto}, please take the hot seat.`, `${kto}, bitte auf den heißen Stuhl.`));
+      if (ph === 'Q_READY') { const za = money(s.game.ladder[r.level - 1].amount); return void mow(L3(`Pytanie za ${za}.`, `This question is for ${za}.`, `Die Frage für ${za}.`)); }
+      if (ph === 'Q_SHOWN') return void mow(q.text, { po: true, j });
+      if (ph === 'Q_LOCKED') return void mow(L3(`Zaznaczamy ${q.selected}. Sprawdźmy.`, `Final answer: ${q.selected}. Let us see.`, `Wir nehmen ${q.selected}. Mal sehen.`));
       if (ph === 'Q_REVEAL' && r.result) {
         const c = r.result.correct, tekst = c && q.answers && q.answers[c];
-        return void mow(r.result.ok ? 'Dobra odpowiedź!' : 'Niestety, to zła odpowiedź.' + (c ? ' Poprawna to ' + c + (tekst ? ': ' + tekst : '') + '.' : ''));
+        mow(r.result.ok ? L3('Dobra odpowiedź!', 'That is correct!', 'Richtig!') : L3('Niestety, to zła odpowiedź.', 'Sorry, that is the wrong answer.', 'Leider ist das falsch.') + (c ? L3(` Poprawna to ${c}`, ` The correct one is ${c}`, ` Richtig ist ${c}`) + (tekst ? ':' : '.') : ''));
+        return void (!r.result.ok && tekst && mow(tekst + '.', { po: true, j })); // odpowiedź w języku pytania
       }
-      if (ph === 'WIN') return void mow('Wygrana! ' + kto + ' kończy całą drabinkę!');
-      if (ph === 'GAME_OVER') return void mow((r && r.final && r.final.timeout ? 'Koniec czasu. ' : '') + kto + ' kończy z wynikiem ' + money(r.final.amount) + '.');
+      if (ph === 'WIN') return void mow(L3(`Wygrana! ${kto} kończy całą drabinkę!`, `We have a winner! ${kto} has climbed the whole ladder!`, `Gewonnen! ${kto} hat die ganze Leiter geschafft!`));
+      if (ph === 'GAME_OVER') { const suma = money(r.final.amount); return void mow((r.final.timeout ? L3('Koniec czasu. ', 'Time is up. ', 'Die Zeit ist um. ') : '') + L3(`${kto} kończy z wynikiem ${suma}.`, `${kto} leaves with ${suma}.`, `${kto} hört auf mit ${suma}.`)); }
       if (ph === 'LOBBY' || ph === 'ENDED') return void cicho();
     }
     if (r && p && p.player && r.player && p.player.id === r.player.id && p.level === r.level) {
-      if (p.lifelines.fifty !== r.lifelines.fifty && r.lifelines.fifty === 'used') return void mow('Pół na pół. Odpadają dwie błędne odpowiedzi.');
-      if (r.audience && r.audience.status === 'voting' && !(p.audience && p.audience.status === 'voting')) return void mow('Pytamy publiczność.');
-      if (r.phone && r.phone.status === 'ringing' && !(p.phone && p.phone.status === 'ringing')) return void mow('Dzwonimy do przyjaciela.');
+      if (p.lifelines.fifty !== r.lifelines.fifty && r.lifelines.fifty === 'used') return void mow(L3('Pół na pół. Odpadają dwie błędne odpowiedzi.', 'Fifty-fifty. Two wrong answers go away.', 'Fifty-fifty. Zwei falsche Antworten fallen weg.'));
+      if (r.audience && r.audience.status === 'voting' && !(p.audience && p.audience.status === 'voting')) return void mow(L3('Pytamy publiczność.', 'Let us ask the audience.', 'Wir fragen das Publikum.'));
+      if (r.phone && r.phone.status === 'ringing' && !(p.phone && p.phone.status === 'ringing')) return void mow(L3('Dzwonimy do przyjaciela.', 'Let us call a friend.', 'Wir rufen einen Freund an.'));
     }
     if (ph === 'Q_ANSWERS' && q) {
       const bylo = p && p.question ? p.question.shownCount || 0 : 0;
-      LETTERS.slice(bylo, q.shownCount || 0).forEach((l) => { if (q.answers && q.answers[l]) mow(l + '. ' + q.answers[l] + '.', { po: true }); });
+      LETTERS.slice(bylo, q.shownCount || 0).forEach((l) => { if (q.answers && q.answers[l]) mow(l + '. ' + q.answers[l] + '.', { po: true, j }); });
     }
   }
 

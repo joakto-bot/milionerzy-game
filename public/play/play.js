@@ -659,6 +659,7 @@ import { OKNO, powiedz, przejdz, zapros } from '../shared/okno.js';
     const timed = !!r.answerAt && !result0(r);
     show($('q-timer'), timed);
     show($('q-barbox'), timed);
+    setText($('q-cat'), q.category || '');
     setText($('q-text'), q.text);
     setQuestionImage('q-img', q);
 

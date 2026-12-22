@@ -32,6 +32,7 @@ function pickSettings(st) {
     auto: bool(st.auto),
     online: bool(st.online),
     lektor: bool(st.lektor),
+    jezyk: st.jezyk || 'pl',
     answerSeconds: st.answerSeconds,
   };
 }
@@ -117,6 +118,7 @@ function buildQuestion(s, r, role, playerId) {
   });
   const out = {
     text: q.text,
+    category: strOrNull(q.category),
     image: strOrNull(q.image),
     answers,
     answerImages,

@@ -78,6 +78,7 @@ module.exports = function (app, ctx) {
   const sweep = setInterval(() => { loginLimiter.sweep(); uploadLimiter.sweep(); }, 5 * 60 * 1000);
   if (sweep.unref) sweep.unref();
 
+  for (const id of ctx.db.users.ids()) { try { auth.giveSamples(ctx, id); } catch (e) { console.error(e); } }
   const ready = auth.ensureAdmin(ctx).catch((e) => console.error(e));
 
   router.use((req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
@@ -311,6 +312,7 @@ module.exports = function (app, ctx) {
         createdAt: g.createdAt, endedAt: g.endedAt,
         rounds: sum && Array.isArray(sum.rounds) ? sum.rounds.length : 0,
         players: sum ? sum.players : null,
+        online: ((g.config && g.config.settings) || {}).online === true,
       };
     }));
   });

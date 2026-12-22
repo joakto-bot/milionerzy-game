@@ -4,7 +4,7 @@
 const fff = require('./fff');
 const rules = require('./rules');
 
-const { LETTERS, LIFELINES, LIMITS, DEFAULT_LADDER, DEFAULT_SETTINGS, SETTING_RANGES, BOOL_SETTINGS,
+const { LETTERS, LIFELINES, LIMITS, DEFAULT_LADDER, DEFAULT_SETTINGS, SETTING_RANGES, BOOL_SETTINGS, JEZYKI,
   LADDER_MIN, LADDER_MAX, AMOUNT_MIN, AMOUNT_MAX, CURRENCY_MAX, PLAYER_NAME_MAX, MAX_PLAYERS,
   LEVEL_MIN, LEVEL_MAX, PRIZE_LABEL_MAX, isMoneyUnit, levelForRung, winningsFor, suspenseMs } = rules;
 
@@ -114,6 +114,7 @@ function normalizeSettings(input) {
   for (const key of BOOL_SETTINGS) out[key] = typeof s[key] === 'boolean' ? s[key] : d[key];
   if (out.online) out.auto = true; // online nie ma prowadzącego
   if (typeof s.lektor !== 'boolean') out.lektor = out.auto;
+  out.jezyk = JEZYKI.includes(s.jezyk) ? s.jezyk : d.jezyk;
   return out;
 }
 
@@ -154,6 +155,7 @@ function normalizeSet(data) {
       id: uid(q.id, 'q', i), level, text: str(q.text, LIMITS.question),
       answers: answersOf(q.answers),
       correct: q.correct, fiftyRemove,
+      category: typeof q.category === 'string' && q.category.trim() ? str(q.category, LIMITS.category) : null,
       note: typeof q.note === 'string' && q.note.trim() ? str(q.note, LIMITS.note) : null,
       image: isImageUrl(q.image) ? q.image : null,
       answerImages: answerImagesOf(q.answerImages),
