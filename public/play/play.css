@@ -131,7 +131,7 @@ button { touch-action: manipulation; -webkit-user-select: none; user-select: non
 .p-ans.is-picked .lz-in { background: var(--c-gone); color: var(--c-faint); }
 .p-ans.is-picked .lz-letter { color: var(--c-faint); }
 
-.p-instr { margin: 0; font-size: calc(17px * var(--k)); font-weight: 600; text-align: center; color: var(--c-muted); }
+.p-instr { margin: 0; font-size: max(13px, calc(17px * var(--k))); font-weight: 600; text-align: center; color: var(--c-muted); }
 .p-instr.is-sent { color: var(--c-gold); font-size: calc(22px * var(--k)); font-weight: 700; }
 .p-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .p-slot {
