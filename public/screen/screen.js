@@ -962,7 +962,7 @@ import { polacz, glosnosc, mow, cicho, jezyk, wJezyku as L3, wykryj } from '../s
     const kto = r && r.player ? r.player.name : '', j = q ? wykryj(q.text) : undefined;
     if (weszlo) {
       if (ph === 'FFF_QUESTION') { mow(L3('Eliminacje.', 'The qualifying round.', 'Die Vorrunde.')); return void mow(s.fff.text, { po: true, j: wykryj(s.fff.text) }); }
-      if (ph === 'INTRO_PLAYER') return void mow(L3(`${kto}, zapraszam na gorący fotel.`, `${kto}, please take the hot seat.`, `${kto}, bitte auf den heißen Stuhl.`));
+      if (ph === 'INTRO_PLAYER') return void mow(L3(`${kto}, zapraszam na gorący fotel.`, `${kto}, you are in the hot seat.`, `${kto}, bitte auf den heißen Stuhl.`));
       if (ph === 'Q_READY') { const za = money(s.game.ladder[r.level - 1].amount); return void mow(L3(`Pytanie za ${za}.`, `This question is for ${za}.`, `Die Frage für ${za}.`)); }
       if (ph === 'Q_SHOWN') return void mow(q.text, { po: true, j });
       if (ph === 'Q_LOCKED') return void mow(L3(`Zaznaczamy ${q.selected}. Sprawdźmy.`, `Final answer: ${q.selected}. Let us see.`, `Wir nehmen ${q.selected}. Mal sehen.`));
