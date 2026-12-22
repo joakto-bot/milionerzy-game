@@ -386,6 +386,9 @@
   }
 
   window.Sfx = {
+    context() { return ctx; },
+    // Tło cichnie, gdy mówi lektor.
+    duck(on) { if (bed && ctx) { bed.out.gain.cancelScheduledValues(ctx.currentTime); bed.out.gain.setTargetAtTime(on ? 0.35 : 1, ctx.currentTime, 0.12); } },
     unlock,
     play,
     stop,

@@ -113,6 +113,7 @@ function normalizeSettings(input) {
   for (const [key, [min, max]] of Object.entries(SETTING_RANGES)) out[key] = num(s[key], d[key], min, max);
   for (const key of BOOL_SETTINGS) out[key] = typeof s[key] === 'boolean' ? s[key] : d[key];
   if (out.online) out.auto = true; // online nie ma prowadzącego
+  if (typeof s.lektor !== 'boolean') out.lektor = out.auto;
   return out;
 }
 
@@ -697,7 +698,7 @@ function createGame(opts = {}) {
   // ---------- Gra bez prowadzącego ----------
   // Po każdej zmianie wiadomo, jaki jest następny krok i za ile. Krok to zwykła akcja prowadzącego,
   // więc reguły są jedne. Czas kroku liczy się od chwili, gdy ten krok stał się następny.
-  const reading = (t) => Math.min(9000, 1500 + String(t || '').length * 62);
+  const reading = (t) => (s.settings.lektor ? 1800 + String(t || '').length * 66 : Math.min(9000, 1500 + String(t || '').length * 62));
   const others = () => s.players.filter((p) => p.connected && !p.noDevice && !(s.round && p.id === s.round.playerId));
   const leader = () => (s.settings.online ? s.players.find((p) => p.connected && !p.noDevice) || null : null);
 
@@ -750,7 +751,7 @@ function createGame(opts = {}) {
     if (s.phase === 'INTRO_PLAYER') return step('start', 6000, () => HOST.startRound());
     if (s.phase === 'Q_READY') return step('pytanie', 2200, () => HOST.showQuestion());
     if (s.phase === 'Q_SHOWN') return step('A', reading(q.text), () => HOST.showAnswer());
-    if (s.phase === 'Q_ANSWERS' && r.shownCount < 4) return step(LETTERS[r.shownCount], 900 + String(q.answers[LETTERS[r.shownCount - 1]] || '').length * 55, () => HOST.showAnswer());
+    if (s.phase === 'Q_ANSWERS' && r.shownCount < 4) return step(LETTERS[r.shownCount], (s.settings.lektor ? 1300 : 900) + String(q.answers[LETTERS[r.shownCount - 1]] || '').length * (s.settings.lektor ? 70 : 55), () => HOST.showAnswer());
     if (canPick()) {
       if (r.audience && r.audience.status === 'voting') return others().length ? null : step('sala', 5000, () => { closeAudience(); return null; });
       if (r.phone && r.phone.status === 'ringing') {
@@ -761,7 +762,7 @@ function createGame(opts = {}) {
       }
       return step('czas', Math.max(0, r.answerAt - now()), timeUp);
     }
-    if (s.phase === 'Q_LOCKED') return step('wynik', 1800, () => HOST.reveal());
+    if (s.phase === 'Q_LOCKED') return step('wynik', s.settings.lektor ? 2600 : 1800, () => HOST.reveal());
     if (s.phase === 'Q_REVEAL') return step('dalej', r.result.ok ? 5200 : 6000, () => HOST.next());
     if (inPhase('GAME_OVER', 'WIN') && canGoOn()) return step('nastepny', 11000, nextPlayer);
     return null;

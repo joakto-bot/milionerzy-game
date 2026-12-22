@@ -31,6 +31,7 @@ function pickSettings(st) {
     sounds: bool(st.sounds),
     auto: bool(st.auto),
     online: bool(st.online),
+    lektor: bool(st.lektor),
     answerSeconds: st.answerSeconds,
   };
 }

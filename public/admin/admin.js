@@ -18,7 +18,7 @@
   const DEFAULT_SETTINGS = {
     currency: 'pkt', lifelines: ['fifty', 'audience', 'phone'], fffSeconds: 20, fffSingleSeconds: 12, fffRevealMs: 6000,
     audienceSeconds: 20, phoneSeconds: 30, audienceLive: true, revealDelayMs: 2500, suspenseByLevel: true, sounds: true,
-    auto: false, online: false, answerSeconds: 45,
+    auto: false, online: false, lektor: false, answerSeconds: 45,
   };
   const LIFELINE_NAMES = { fifty: '50:50', audience: 'Pytanie do publiczności', phone: 'Telefon do przyjaciela' };
   const PHASES = {
@@ -1098,6 +1098,7 @@
     const revealIn = num(st.revealDelayMs / 1000, 0, 10, 0.5);
     const liveCb = h('input', { type: 'checkbox', checked: st.audienceLive });
     const soundCb = h('input', { type: 'checkbox', checked: st.sounds });
+    const readCb = h('input', { type: 'checkbox', checked: st.lektor });
     const modeSel = h('select', { id: 'ng-mode' },
       h('option', { value: 'host', text: 'W sali, prowadzi człowiek' }),
       h('option', { value: 'auto', text: 'W sali, gra prowadzi się sama' }),
@@ -1106,7 +1107,7 @@
     const answerIn = num(st.answerSeconds || 45, 15, 180);
     const answerField = field('Czas na odpowiedź (s)', answerIn);
     const syncMode = () => answerField.classList.toggle('hidden', modeSel.value === 'host');
-    modeSel.addEventListener('change', syncMode);
+    modeSel.addEventListener('change', () => { readCb.checked = modeSel.value !== 'host'; syncMode(); });
     syncMode();
     const setCardSettings = h('section', { class: 'card ng-card', 'aria-labelledby': 'ng-set2' },
       h('h2', { class: 'label', id: 'ng-set2', text: '3. Ustawienia' }),
@@ -1123,7 +1124,8 @@
       h('div', { class: 'checks' },
         h('label', { class: 'check' }, suspenseCb, h('span', null, 'Suspens rośnie ze szczeblem', h('span', { class: 'check__hint', text: ': krócej na początku drabinki, dłużej przy najwyższych nagrodach' }))),
         h('label', { class: 'check' }, liveCb, h('span', { text: 'Słupki publiczności rosną na żywo na projektorze' })),
-        h('label', { class: 'check' }, soundCb, h('span', { text: 'Dźwięki na projektorze' }))));
+        h('label', { class: 'check' }, soundCb, h('span', { text: 'Dźwięki na projektorze' })),
+        h('label', { class: 'check' }, readCb, h('span', { text: 'Lektor czyta pytania' }))));
 
     const msg = h('div', { 'aria-live': 'polite' });
     const submit = h('button', { type: 'submit', class: 'btn btn--primary btn--wide', text: 'Utwórz grę' });
@@ -1146,6 +1148,7 @@
           revealDelayMs: Math.round(Number(revealIn.value) * 1000),
           audienceLive: liveCb.checked,
           sounds: soundCb.checked,
+          lektor: readCb.checked,
           auto: modeSel.value !== 'host',
           online: modeSel.value === 'online',
           answerSeconds: Math.round(Number(answerIn.value)),

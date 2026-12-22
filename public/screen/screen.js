@@ -2,6 +2,7 @@
    Zasada: stan z serwera decyduje o scenie (render jest deterministyczny),
    animacje dokładamy tylko przy zmianie względem poprzedniego stanu. */
 import { OKNO, powiedz } from '../shared/okno.js';
+import { polacz, glosnosc, mow, cicho } from '../shared/lektor.js';
 
 (function () {
   'use strict';
@@ -948,10 +949,45 @@ import { OKNO, powiedz } from '../shared/okno.js';
     else if (!GAME_PHASES.includes(ph) && window.Sfx) Sfx.stopBed();
   }
 
+  // Lektor: mówi raz przy każdej zmianie na ekranie. Pytanie i odpowiedzi ustawiają się w kolejce, reszta przerywa.
+  let podlaczony = null;
+  function mowa(s, prev) {
+    const st = (s.game && s.game.settings) || {};
+    if (!window.Sfx || !Sfx.isUnlocked() || !st.lektor || !prev) return;
+    if (podlaczony !== Sfx.context()) { podlaczony = Sfx.context(); polacz(podlaczony, (on) => Sfx.duck(on)); }
+    glosnosc(Sfx.isMuted() ? 0 : Sfx.getVolume());
+    const r = s.round, p = prev.round, ph = s.phase, weszlo = prev.phase !== ph, q = r && r.question;
+    const kto = r && r.player ? r.player.name : '';
+    if (weszlo) {
+      if (ph === 'FFF_QUESTION') return void mow('Eliminacje. ' + s.fff.text);
+      if (ph === 'INTRO_PLAYER') return void mow(kto + ', zapraszam na gorący fotel.');
+      if (ph === 'Q_READY') return void mow('Pytanie za ' + money(s.game.ladder[r.level - 1].amount) + '.');
+      if (ph === 'Q_SHOWN') return void mow(q.text, { po: true });
+      if (ph === 'Q_LOCKED') return void mow('Zaznaczamy ' + q.selected + '. Sprawdźmy.');
+      if (ph === 'Q_REVEAL' && r.result) {
+        const c = r.result.correct, tekst = c && q.answers && q.answers[c];
+        return void mow(r.result.ok ? 'Dobra odpowiedź!' : 'Niestety, to zła odpowiedź.' + (c ? ' Poprawna to ' + c + (tekst ? ': ' + tekst : '') + '.' : ''));
+      }
+      if (ph === 'WIN') return void mow('Wygrana! ' + kto + ' kończy całą drabinkę!');
+      if (ph === 'GAME_OVER') return void mow((r && r.final && r.final.timeout ? 'Koniec czasu. ' : '') + kto + ' kończy z wynikiem ' + money(r.final.amount) + '.');
+      if (ph === 'LOBBY' || ph === 'ENDED') return void cicho();
+    }
+    if (r && p && p.player && r.player && p.player.id === r.player.id && p.level === r.level) {
+      if (p.lifelines.fifty !== r.lifelines.fifty && r.lifelines.fifty === 'used') return void mow('Pół na pół. Odpadają dwie błędne odpowiedzi.');
+      if (r.audience && r.audience.status === 'voting' && !(p.audience && p.audience.status === 'voting')) return void mow('Pytamy publiczność.');
+      if (r.phone && r.phone.status === 'ringing' && !(p.phone && p.phone.status === 'ringing')) return void mow('Dzwonimy do przyjaciela.');
+    }
+    if (ph === 'Q_ANSWERS' && q) {
+      const bylo = p && p.question ? p.question.shownCount || 0 : 0;
+      LETTERS.slice(bylo, q.shownCount || 0).forEach((l) => { if (q.answers && q.answers[l]) mow(l + '. ' + q.answers[l] + '.', { po: true }); });
+    }
+  }
+
   function onState(s) {
     if (!s || !s.phase) return;
     const prev = S;
     S = s;
+    try { mowa(s, prev); } catch (e) { console.error(e); }
     if (s.phase === 'PAIRING') pairCode = s.pairCode || pairCode;
     // po sparowaniu w środku gry – bez animacji „od początku”
     if (prev && prev.phase === 'PAIRING' && s.phase !== 'LOBBY') snap = true;

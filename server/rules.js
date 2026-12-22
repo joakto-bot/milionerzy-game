@@ -49,6 +49,7 @@ const DEFAULT_SETTINGS = deepFreeze({
   sounds: true,
   auto: false,             // gra prowadzi się sama (bez prowadzącego)
   online: false,           // każdy u siebie, bez projektora; zawsze razem z `auto`
+  lektor: false,           // głos czyta pytania; domyślnie włącza się razem z `auto`
   answerSeconds: 45,       // czas na odpowiedź, gdy gra prowadzi się sama
 });
 
@@ -62,7 +63,7 @@ const SETTING_RANGES = deepFreeze({
   revealDelayMs: [0, 10000, 'Suspens przed wynikiem (ms)'],
   answerSeconds: [15, 180, 'Czas na odpowiedź w grze bez prowadzącego (s)'],
 });
-const BOOL_SETTINGS = deepFreeze(['audienceLive', 'suspenseByLevel', 'sounds', 'auto', 'online']);
+const BOOL_SETTINGS = deepFreeze(['audienceLive', 'suspenseByLevel', 'sounds', 'auto', 'online', 'lektor']);
 const CURRENCY_MAX = 10;
 // Nagrody to punkty, nie pieniądze: jednostki walut są niedozwolone (gracze nie mogą pomyśleć,
 // że grają o prawdziwe pieniądze). Zastępujemy je domyślną jednostką.
