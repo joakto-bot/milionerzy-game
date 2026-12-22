@@ -1,6 +1,35 @@
 # Droga do Miliona
 
-Klasowy teleturniej z drabinką do miliona, kołami ratunkowymi i nagrodami gwarantowanymi. Gra jest o punkty albo wpisane nagrody (np. „Szóstka”, „Plusik”), nie o prawdziwe pieniądze. Działa w przeglądarce: nie trzeba niczego instalować na telefonach ani tabletach.
+![Droga do Miliona: ekran na projektorze i telefon gracza](docs/zdjecia/plansza.webp)
+
+Klasowy teleturniej z drabinką do miliona, kołami ratunkowymi i nagrodami gwarantowanymi. Uczniowie grają na telefonach, gracz siedzi przy tablecie, a cała sala patrzy na projektor.
+
+Gra się o punkty albo wpisane nagrody (np. „Szóstka”, „Plusik”), nie o prawdziwe pieniądze. Na telefonach i tabletach nie trzeba niczego instalować.
+
+## Jak to wygląda
+
+**Duży ekran**
+
+| | |
+|:---:|:---:|
+| ![Uczniowie dołączają kodem QR](docs/zdjecia/poczekalnia.webp) | ![Eliminacje: kto najszybciej](docs/zdjecia/eliminacje.webp) |
+| Uczniowie dołączają kodem QR | Eliminacje: kto najszybciej |
+| ![Nagroda gwarantowana](docs/zdjecia/gwarantowana.webp) | ![Cała drabinka](docs/zdjecia/wygrana.webp) |
+| Nagroda gwarantowana | Cała drabinka |
+
+**Telefony uczniów**
+
+![Telefony uczniów](docs/zdjecia/telefony.webp)
+
+**Tablet gracza**
+
+![Tablet gracza](docs/zdjecia/tablet.webp)
+
+**Panel prowadzącego**, bez poprawnej odpowiedzi
+
+![Panel prowadzącego w trakcie gry](docs/zdjecia/panel.webp)
+
+## Kto gdzie siedzi
 
 | Kto | Urządzenie | Adres |
 |---|---|---|
@@ -16,9 +45,7 @@ Dokumentacja:
 - **[Instrukcja prowadzenia lekcji](docs/INSTRUKCJA.md)**: przebieg gry krok po kroku, panel prowadzącego, zmiana zestawu między graczami.
 - Dla programistów: [plan](docs/techniczne/PLAN.md) · [protokół](docs/techniczne/PROTOKOL.md) · [styl](docs/techniczne/STYL.md) · [etapy](docs/techniczne/ETAPY.md).
 
----
-
-## 1. Trzy sposoby uruchomienia
+## Trzy sposoby uruchomienia
 
 | Sposób | Kiedy | Czego potrzeba | Instrukcja |
 |---|---|---|---|
@@ -26,8 +53,8 @@ Dokumentacja:
 | **B. Laptop w sieci szkolnej** | lekcja bez serwera w internecie | Node.js albo Docker, wszystkie urządzenia w tej samej sieci Wi-Fi | [INSTALACJA.md, rozdz. 5](docs/INSTALACJA.md#5-lekcja-w-sieci-szkolnej) |
 | **C. Serwer z domeną** | stały adres, HTTPS, działa z każdej sieci | VPS z Linuksem i domena | [WDROZENIE.md](docs/WDROZENIE.md) |
 
-### A. Na własnym komputerze – skrót
-Wymaga Node.js 22.13+ (`node -v`) i Gita. Repozytorium jest prywatne – `git clone` poprosi o zalogowanie do GitHuba.
+### A. Na własnym komputerze
+Wymaga Node.js 22.13+ (`node -v`) i Gita.
 ```bash
 git clone https://github.com/joakto-bot/milionerzy-game.git
 ```
@@ -40,7 +67,7 @@ npm start
 ```
 Otwórz `http://localhost:3000/admin`. Przykładowy zestaw pytań jest od razu na liście.
 
-### B. Laptop w sieci szkolnej – skrót
+### B. Laptop w sieci szkolnej
 W `.env` dopisz adres IP laptopa w sieci Wi-Fi (`ipconfig` / `hostname -I`), żeby kod QR prowadził telefony we właściwe miejsce:
 ```ini
 PUBLIC_URL=http://192.168.1.23:3000
@@ -51,11 +78,11 @@ LAN_IP=192.168.1.23 ADMIN_PASSWORD=mojehaslo123 docker compose -f compose.local.
 ```
 > Sieci szkolne często blokują ruch między urządzeniami (izolacja klientów). Wtedy pomaga własny router albo hotspot – szczegóły w [INSTALACJA.md, rozdz. 5.4](docs/INSTALACJA.md#54-test-przed-lekcją).
 
-### C. Serwer z własną domeną – skrót
+### C. Serwer z własną domeną
 1. U dostawcy domeny dodaj rekord **A**: `milion` → adres IP serwera.
-2. Na serwerze z Dockerem (dostęp do prywatnego repozytorium: [WDROZENIE.md, rozdz. 5](docs/WDROZENIE.md#5-pobranie-gry-z-prywatnego-repozytorium)):
+2. Na serwerze z Dockerem:
    ```bash
-   git clone git@github.com:joakto-bot/milionerzy-game.git /opt/droga-do-miliona
+   git clone https://github.com/joakto-bot/milionerzy-game.git /opt/droga-do-miliona
    ```
    ```bash
    cd /opt/droga-do-miliona && cp .env.example .env && nano .env
@@ -68,9 +95,7 @@ LAN_IP=192.168.1.23 ADMIN_PASSWORD=mojehaslo123 docker compose -f compose.local.
 
 Serwer, na którym działa już nginx, albo instalacja bez Dockera: [WDROZENIE.md, rozdz. 7–8](docs/WDROZENIE.md#1-który-wariant-wybrać).
 
----
-
-## 2. Lekcja w pięciu krokach
+## Lekcja w pięciu krokach
 1. **Organizator** w `/admin` wybiera zestaw pytań, ustawia drabinkę i klika „Utwórz grę”. Dostaje PIN i **link prowadzącego**.
 2. Na komputerze przy projektorze otwórz `/screen` i kliknij **„Pełny ekran i dźwięk”**. Na tablecie otwórz `/seat`. Oba pokażą kod parowania.
 3. **Prowadzący** otwiera swój link na laptopie i wpisuje oba kody w polu **„1 Połącz urządzenie”**.
@@ -79,9 +104,7 @@ Serwer, na którym działa już nginx, albo instalacja bez Dockera: [WDROZENIE.m
 
 Szczegóły i porady: [docs/INSTRUKCJA.md](docs/INSTRUKCJA.md).
 
----
-
-## 3. Własne logo i tło
+## Własne logo i tło
 - **Logo:** wrzuć plik `public/assets/logo.png` (PNG ma pierwszeństwo przed tymczasowym `logo.svg`; działa też `logo.webp`). Wszystkie ekrany biorą je z jednego adresu `/assets/logo`.
 - **Wymiary:** logo poziome **2200 × 680 px**, logo kwadratowe **680 × 680 px**, przezroczyste tło, bez ramki. Na projektorze logo stoi w tle pustego pola nad pytaniem (pole 1254 × 384 px sceny 1920×1080, logo do 1100 × 340 px, przezroczystość 18 %). Nakładki kół ratunkowych pojawiają się nad nim.
 - **Tło:** dodaj `public/assets/tlo.jpg` (1920 × 1080 px) i w `public/shared/style.css` ustaw:
@@ -90,9 +113,7 @@ Szczegóły i porady: [docs/INSTRUKCJA.md](docs/INSTRUKCJA.md).
   ```
 - Na serwerze z Dockerem katalog `public/assets` jest podłączony do kontenera, więc wystarczy skopiować plik i odświeżyć strony. Nie trzeba przebudowywać obrazu.
 
----
-
-## 4. Zestawy pytań
+## Zestawy pytań
 - W `/admin` → **Zestawy pytań**: nowy zestaw w edytorze, import pliku JSON albo CSV, eksport, „Duplikuj”.
 - Zestaw musi mieć co najmniej **12 pytań** (po jednym na szczebel) i **1 pytanie eliminacyjne**.
 - **Pytania się nie powtarzają.** Każdy szczebel bierze pytania ze swojego poziomu trudności, a pytanie, które padło, odpada do końca gry. Zestaw z 3 pytaniami na każdy poziom wystarczy więc dla 3 graczy. Przykładowy zestaw ma po 2 pytania na poziom.
@@ -101,9 +122,7 @@ Szczegóły i porady: [docs/INSTRUKCJA.md](docs/INSTRUKCJA.md).
 - **Zdjęcia**: w edytorze do pytania i do każdej odpowiedzi (JPG, PNG, GIF, WebP, do 8 MB; większe niż 1920 px panel zmniejsza). Pliki leżą w `data/uploads/` (w Dockerze w wolumenie `app_data`). Eksport JSON/CSV zawiera tylko adresy `/uploads/…` – na innym serwerze trzeba przenieść też ten katalog.
 - Zestaw używany w trwającej grze jest zablokowany do edycji. Prowadzący może w trakcie gry przełączyć się na inny zestaw organizatora (między graczami).
 
----
-
-## 5. Gdy coś nie działa
+## Gdy coś nie działa
 | Objaw | Rozwiązanie |
 |---|---|
 | `node: bad option` / błąd SQLite przy starcie | zainstaluj Node 22.13+ (`node -v`) |
@@ -114,9 +133,7 @@ Szczegóły i porady: [docs/INSTRUKCJA.md](docs/INSTRUKCJA.md).
 | Więcej problemów | [INSTALACJA.md, rozdz. 8](docs/INSTALACJA.md#8-gdy-coś-nie-działa) · [WDROZENIE.md, rozdz. 14](docs/WDROZENIE.md#14-gdy-coś-nie-działa) |
 | „Ten zestaw jest używany w trwającej grze” | zakończ starą grę w `/admin` → Gry |
 
----
-
-## 6. Struktura projektu
+## Struktura projektu
 ```
 server/            serwer Node.js: Express, Socket.IO, SQLite (silnik gry, API organizatora)
 public/
@@ -137,7 +154,7 @@ compose.proxy.yml                     serwer z własnym nginx: sama gra na 127.0
 compose.local.yml                     laptop w sieci szkolnej
 ```
 
-## 7. Testy
+## Testy
 ```bash
 npm test
 ```
@@ -149,5 +166,11 @@ npm run sim -- --url http://localhost:3000 --pin 123456 --players 30
 ```
 `npm test` sprawdza zasady gry, filtr tajności, API, CSV i Socket.IO. `npm run e2e` rozgrywa pełną grę w przeglądarkach (Playwright) i zapisuje zrzuty w `test-results/e2e`. `sim` symuluje 30 telefonów.
 
-## 8. Nazwa i prawa
+## Nazwa i prawa
 Mechanika teleturnieju z drabinką jest wolna, ale nazwa, logo, muzyka i wygląd programu „Milionerzy” / „Who Wants to Be a Millionaire?” są chronione i aplikacja ich nie używa. Font Barlow Semi Condensed: licencja SIL OFL (`public/assets/fonts/OFL.txt`). Dźwięki są syntezowane w przeglądarce.
+
+## Pozostałe gry
+
+Ta gra działa samodzielnie albo razem z czterema innymi w [Grach telewizyjnych](https://github.com/joakto-bot/gry-telewizyjne): jedna strona, jeden PIN, edytor pytań i własna domena.
+
+[Familiada](https://github.com/joakto-bot/familiada), [Jeden z kilku](https://github.com/joakto-bot/Jeden-z-kilku), [Okrąg Fortuny](https://github.com/joakto-bot/okr-g-fortuny), [Stawiaj na milion](https://github.com/joakto-bot/stawiaj-na-milion)
