@@ -107,7 +107,7 @@ Fedora: `sudo dnf install nodejs git`, potem `node -v` – jeśli wersja jest st
 
 ## 3. Pobranie gry
 
-Repozytorium jest **prywatne**, więc GitHub poprosi o zalogowanie.
+Repozytorium jest publiczne, więc nie musisz się logować do GitHuba.
 
 ### Sposób 1 – Git (zalecany, łatwa aktualizacja)
 Wybierz folder, w którym ma leżeć gra (np. Dokumenty), i w terminalu:
@@ -117,10 +117,6 @@ git clone https://github.com/joakto-bot/milionerzy-game.git
 ```bash
 cd milionerzy-game
 ```
-
-Logowanie przy `git clone`:
-- **Windows i macOS** – Git otworzy okno logowania do GitHuba w przeglądarce. Zaloguj się i zatwierdź.
-- **Linux** – GitHub nie przyjmuje zwykłego hasła. Najprościej zainstalować GitHub CLI (`sudo apt install gh`), wpisać `gh auth login`, wybrać „GitHub.com → HTTPS → Login with a web browser”, a potem powtórzyć `git clone`. Można też podać jako hasło **token** z GitHub → Settings → Developer settings → Personal access tokens (uprawnienie „Contents: Read” dla tego repozytorium).
 
 ### Sposób 2 – plik ZIP (bez Gita)
 1. Zaloguj się na GitHubie, otwórz stronę repozytorium, kliknij zielony przycisk **Code → Download ZIP**.
@@ -312,7 +308,7 @@ node --disable-warning=ExperimentalWarning scripts/backup.js
 | `bad option: --env-file-if-exists` albo komunikat o braku SQLite | za stary Node.js – zainstaluj 22.13+ (`node -v`) |
 | `npm error … ENOTFOUND` / `ETIMEDOUT` przy `npm ci` | brak internetu albo szkolny serwer proxy blokuje npm – zrób `npm ci` w domu / na innej sieci |
 | `EADDRINUSE: address already in use :::3000` | gra już działa w innym oknie albo port zajmuje inny program – zamknij tamto okno albo ustaw `PORT=3100` |
-| `git clone` – `Repository not found` / `Authentication failed` | repozytorium jest prywatne: zaloguj się kontem, które ma do niego dostęp (rozdz. 3) |
+| `git clone` – `Repository not found` / `Authentication failed` | literówka w adresie: skopiuj polecenie z rozdz. 3 |
 | nie mogę się zalogować w `/admin` | sprawdź login i hasło z **pierwszego** startu; reset: `npm run create-admin -- admin noweHaslo123`; nie ustawiaj `SECURE_COOKIES=1` przy `http://` |
 | serwer ostrzega „konto ma INNE hasło niż ADMIN_PASSWORD” | `.env` nie zmienia hasła istniejącego konta – użyj `create-admin` albo popraw `.env` |
 | telefony nie otwierają strony z QR | `PUBLIC_URL` z IP laptopa (rozdz. 5.2), zapora (5.3), izolacja klientów Wi-Fi (5.4), telefon w tej samej sieci, nie na danych komórkowych |

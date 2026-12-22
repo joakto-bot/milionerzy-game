@@ -17,7 +17,7 @@ Spis treści:
 2. [Czego potrzebujesz](#2-czego-potrzebujesz)
 3. [Domena: rekord DNS](#3-domena-rekord-dns)
 4. [Przygotowanie serwera](#4-przygotowanie-serwera)
-5. [Pobranie gry z prywatnego repozytorium](#5-pobranie-gry-z-prywatnego-repozytorium)
+5. [Pobranie gry](#5-pobranie-gry)
 6. [Wariant A: Docker + Caddy (zalecany)](#6-wariant-a-docker--caddy-zalecany)
 7. [Wariant B: Docker za istniejącym nginx](#7-wariant-b-docker-za-istniejącym-nginx)
 8. [Wariant C: bez Dockera (Node.js + systemd)](#8-wariant-c-bez-dockera-nodejs--systemd)
@@ -49,7 +49,6 @@ Rozdziały 2–5 są wspólne dla wszystkich wariantów. Potem wykonaj **tylko j
   Wystarczy **1 vCPU, 1 GB RAM, 10 GB dysku** – to obsłuży klasę 30–40 telefonów z zapasem. Przy wariantach z Dockerem lepiej 2 GB RAM (budowanie obrazu).
 - **Domena** (np. `twojadomena.pl`) z dostępem do panelu DNS. Grę najwygodniej postawić na subdomenie, np. `milion.twojadomena.pl` – wtedy główna strona domeny zostaje bez zmian.
 - Otwarte porty **80** i **443** (TCP; 443 również UDP dla HTTP/3) – port 80 jest potrzebny do wydania certyfikatu.
-- Konto na GitHubie z dostępem do repozytorium gry (jest prywatne).
 
 > Nazwa domeny nie powinna zawierać słowa „milionerzy” (zastrzeżona nazwa programu TV).
 
@@ -144,38 +143,20 @@ apt-get install -y git
 
 ---
 
-## 5. Pobranie gry z prywatnego repozytorium
+## 5. Pobranie gry
 
-Repozytorium jest prywatne, więc serwer potrzebuje dostępu do GitHuba. Najbezpieczniej przez **klucz wdrożeniowy (deploy key)** – daje dostęp tylko do odczytu i tylko do tego repozytorium.
-
-1. Na serwerze utwórz klucz (bez hasła – wciśnij Enter przy pytaniach):
-   ```bash
-   ssh-keygen -t ed25519 -C "serwer-droga-do-miliona" -f ~/.ssh/github_milion
-   ```
-2. Wyświetl klucz publiczny i skopiuj całą linię:
-   ```bash
-   cat ~/.ssh/github_milion.pub
-   ```
-3. Na GitHubie: repozytorium → **Settings → Deploy keys → Add deploy key**. Tytuł np. „Serwer”, wklej klucz, **nie** zaznaczaj „Allow write access”, zapisz.
-4. Powiedz SSH, żeby używał tego klucza dla GitHuba:
-   ```bash
-   printf 'Host github.com\n  IdentityFile ~/.ssh/github_milion\n  IdentitiesOnly yes\n' >> ~/.ssh/config
-   ```
-5. Pobierz grę do `/opt/droga-do-miliona`:
-   ```bash
-   git clone git@github.com:joakto-bot/milionerzy-game.git /opt/droga-do-miliona
-   ```
-   Przy pierwszym połączeniu potwierdź odcisk GitHuba (`yes`).
-   ```bash
-   cd /opt/droga-do-miliona
-   ```
+Repozytorium jest publiczne, więc serwer nie potrzebuje konta na GitHubie.
+```bash
+git clone https://github.com/joakto-bot/milionerzy-game.git /opt/droga-do-miliona
+```
+```bash
+cd /opt/droga-do-miliona
+```
 
 Jeśli chcesz konkretną gałąź (np. przed scaleniem zmian do domyślnej):
 ```bash
 git checkout nazwa-galezi
 ```
-
-> Alternatywa bez klucza: `git clone https://github.com/joakto-bot/milionerzy-game.git` i jako hasło podaj **token** (GitHub → Settings → Developer settings → Fine-grained tokens, dostęp tylko do tego repozytorium, „Contents: Read-only”).
 
 ---
 
@@ -621,7 +602,6 @@ Pliki `app.db-wal` i `app.db-shm` **trzeba** usunąć przed podmianą bazy – i
 | wgrywanie zdjęcia kończy się błędem `413` | w nginx brak `client_max_body_size 10m;` |
 | nie mogę się zalogować w `/admin` | hasło z **pierwszego** startu; reset poleceniem z rozdz. 6.4 / 8.6; za własnym proxy musi być HTTPS (ciasteczko `Secure`) |
 | „Zapytanie z innej strony zostało odrzucone” przy logowaniu | własne proxy nie przekazuje nagłówka `Host` (nginx: `proxy_set_header Host $host;`), a adres w przeglądarce różni się od `DOMAIN` / `PUBLIC_URL` – dodaj nagłówek i używaj adresu z `DOMAIN` |
-| `git clone` – `Permission denied (publickey)` | klucz wdrożeniowy nie jest dodany do repozytorium albo SSH go nie używa (rozdz. 5, krok 4) |
 | przeglądarka ostrzega o certyfikacie | poczekaj minutę po pierwszym starcie; `docker compose logs caddy` / `journalctl -u caddy` |
 | zabrakło miejsca na dysku | `docker image prune -f`, usuń stare kopie z `backups/` |
 
