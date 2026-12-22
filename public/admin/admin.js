@@ -18,6 +18,7 @@
   const DEFAULT_SETTINGS = {
     currency: 'pkt', lifelines: ['fifty', 'audience', 'phone'], fffSeconds: 20, fffSingleSeconds: 12, fffRevealMs: 6000,
     audienceSeconds: 20, phoneSeconds: 30, audienceLive: true, revealDelayMs: 2500, suspenseByLevel: true, sounds: true,
+    auto: false, online: false, answerSeconds: 45,
   };
   const LIFELINE_NAMES = { fifty: '50:50', audience: 'Pytanie do publiczności', phone: 'Telefon do przyjaciela' };
   const PHASES = {
@@ -1097,10 +1098,22 @@
     const revealIn = num(st.revealDelayMs / 1000, 0, 10, 0.5);
     const liveCb = h('input', { type: 'checkbox', checked: st.audienceLive });
     const soundCb = h('input', { type: 'checkbox', checked: st.sounds });
+    const modeSel = h('select', { id: 'ng-mode' },
+      h('option', { value: 'host', text: 'W sali, prowadzi człowiek' }),
+      h('option', { value: 'auto', text: 'W sali, gra prowadzi się sama' }),
+      h('option', { value: 'online', text: 'Online, każdy na swoim telefonie albo laptopie' }));
+    modeSel.value = st.online ? 'online' : st.auto ? 'auto' : 'host';
+    const answerIn = num(st.answerSeconds || 45, 15, 180);
+    const answerField = field('Czas na odpowiedź (s)', answerIn);
+    const syncMode = () => answerField.classList.toggle('hidden', modeSel.value === 'host');
+    modeSel.addEventListener('change', syncMode);
+    syncMode();
     const setCardSettings = h('section', { class: 'card ng-card', 'aria-labelledby': 'ng-set2' },
       h('h2', { class: 'label', id: 'ng-set2', text: '3. Ustawienia' }),
+      field('Jak gracie', modeSel),
       lifeBox,
       h('div', { class: 'num-grid' },
+        answerField,
         field('Eliminacje „ułóż w kolejności” (s)', fffIn),
         field('Eliminacje „jedna odpowiedź” (s)', fffSingleIn),
         field('Wyniki eliminacji na telefonach po (s)', fffRevealIn, { hint: 'Tyle sekund po zamknięciu eliminacji telefony pokażą wyniki. Wcześniej projektor zdąży ogłosić zwycięzcę.' }),
@@ -1133,6 +1146,9 @@
           revealDelayMs: Math.round(Number(revealIn.value) * 1000),
           audienceLive: liveCb.checked,
           sounds: soundCb.checked,
+          auto: modeSel.value !== 'host',
+          online: modeSel.value === 'online',
+          answerSeconds: Math.round(Number(answerIn.value)),
         };
         const ladder = effectiveLadder();
         M.store.set('admin:gameConfig', { ladder: cfg.ladder.map((s) => (s.label ? { amount: s.amount, safe: !!s.safe, label: s.label } : { amount: s.amount, safe: !!s.safe })), settings });
@@ -1256,7 +1272,15 @@
         typeof g.players === 'number' ? h('p', null, h('span', { class: 'muted', text: 'Uczestnicy: ' }), String(g.players)) : null,
         h('p', null, h('span', { class: 'muted', text: 'Utworzona: ' }), fmtDate(g.createdAt)))));
 
-    if (live) {
+    if (live && g.online) {
+      const url = origin + '/online/?pin=' + g.pin;
+      blocks.push(h('section', { class: 'card host-card', 'aria-labelledby': 'online-h' },
+        h('h2', { class: 'label', id: 'online-h', text: 'Gra online' }),
+        h('p', { text: 'Wyślij ten link znajomym. Grę zaczyna osoba, która wejdzie pierwsza. Projektor i tablet nie są potrzebne.' }),
+        h('div', { class: 'host-card__grid' },
+          h('div', null, copyRow('Link do gry', url, { primary: true, open: true })),
+          h('figure', { class: 'qr' }, h('img', { src: '/api/qr?data=' + encodeURIComponent(url), alt: 'Kod QR z linkiem do gry', width: '200', height: '200' })))));
+    } else if (live) {
       if (created && created.hostUrl) {
         blocks.push(h('section', { class: 'card host-card', 'aria-labelledby': 'host-h' },
           h('h2', { class: 'label', id: 'host-h', text: 'Link prowadzącego' }),

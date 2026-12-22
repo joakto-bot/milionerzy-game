@@ -36,7 +36,7 @@ function createManager(ctx) {
   events.setMaxListeners(50);
   let closed = false;
 
-  const joinUrlFor = (pin) => `${String(config.publicUrl || '').replace(/\/+$/, '')}/play?pin=${pin}`;
+  const joinUrlFor = (pin, online) => `${String(config.publicUrl || '').replace(/\/+$/, '')}/${online ? 'online/' : 'play'}?pin=${pin}`;
 
   // ---------- Zapis ----------
   function saveNow(entry) {
@@ -136,7 +136,7 @@ function createManager(ctx) {
     const pin = newPin();
     const hostToken = newHostToken();
     const hostTokenHash = db.sha256(hostToken);
-    const joinUrl = joinUrlFor(pin);
+    const joinUrl = joinUrlFor(pin, sets.online);
     const qr = qrDataUrl(joinUrl);
 
     const { entry, deps } = makeEntry({ id, pin, ownerId: ownerId ?? null, setId: set.id, setName: set.name, hostTokenHash, createdAt: clock.now() });
@@ -182,7 +182,7 @@ function createManager(ctx) {
     if (entry) {
       const s = entry.game.state;
       return {
-        id: entry.id, pin: entry.pin, status: 'live', phase: s.phase,
+        id: entry.id, pin: entry.pin, status: 'live', phase: s.phase, online: s.settings.online === true,
         players: s.players.length,
         rounds: s.history.map((h) => ({ name: h.name, amount: h.amount, reason: h.reason, level: h.level, at: h.at })),
         createdAt: entry.createdAt, ownerId: entry.ownerId, setId: entry.setId, setName: entry.setName,
@@ -298,7 +298,7 @@ function createManager(ctx) {
           createdAt: row.createdAt,
         });
         entry.game = fromJSON(row.state, deps);
-        const joinUrl = joinUrlFor(row.pin);
+        const joinUrl = joinUrlFor(row.pin, entry.game.state.settings.online);
         if (entry.game.state.joinUrl !== joinUrl || !entry.game.state.qr) entry.game.setJoinInfo(joinUrl, qrDataUrl(joinUrl));
         entries.set(entry.id, entry);
         if (entry.game.phase === 'ENDED') { finalize(entry); continue; }

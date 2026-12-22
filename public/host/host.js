@@ -468,6 +468,7 @@
       case 'pair': case 'unpair': case 'lockJoin': case 'kick': case 'rename': case 'endGame': case 'rules': return true;
       case 'removeDisconnected': return disconnectedList(st).length > 0;
       case 'drawTie': return ph === 'FFF_RESULTS' && !!st.fff && !!st.fff.tie;
+      case 'autoStart': return ph === 'LOBBY' && eligible(st) > 0 && poolOk(st);
       case 'startFff': return AFTER_ROUND.includes(ph) && eligible(st) > 0 && poolOk(st) && fffOk(st);
       case 'closeFff': return ph === 'FFF_QUESTION';
       case 'confirmWinner': {
@@ -516,6 +517,7 @@
     return true;
   }
 
+  const isAuto = (st) => !!(st.game && st.game.settings.auto);
   // Następny sensowny krok → .btn--primary
   function nextStep(st) {
     const r = st.round;
@@ -523,6 +525,7 @@
     switch (st.phase) {
       case 'LOBBY':
         if (!poolOk(st)) return ['ui:changeSet'];
+        if (isAuto(st)) return ['autoStart'];
         return eligible(st) > 0 && fffOk(st) ? ['startFff'] : ['assignPlayer'];
       case 'FFF_QUESTION': return ['closeFff'];
       case 'FFF_RESULTS':
@@ -788,6 +791,10 @@
 
   function renderLobby(st) {
     const g = st.game;
+    const go = $('lobby-start');
+    go.dataset.act = isAuto(st) ? 'autoStart' : 'startFff';
+    go.textContent = isAuto(st) ? 'Zacznij grę' : 'Start eliminacji';
+    show($('lobby-auto'), isAuto(st));
     const qr = $('join-qr');
     if (g.qr) { if (qr.getAttribute('src') !== g.qr) qr.src = g.qr; show(qr, true); } else show(qr, false);
     $('join-pin').textContent = g.pin;

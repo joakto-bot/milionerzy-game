@@ -1,6 +1,8 @@
 /* Projektor – scena widziana przez całą klasę.
    Zasada: stan z serwera decyduje o scenie (render jest deterministyczny),
    animacje dokładamy tylko przy zmianie względem poprzedniego stanu. */
+import { OKNO, powiedz } from '../shared/okno.js';
+
 (function () {
   'use strict';
 
@@ -1092,6 +1094,19 @@
     else if (e.key === '-' && window.Sfx) Sfx.setVolume(Sfx.getVolume() - 0.1);
   });
 
+  // Gra online: ekran jest częścią strony gracza. Dźwięk włącza pierwsze dotknięcie, bez osobnego przycisku.
+  if (OKNO) {
+    document.body.classList.add('okno');
+    startBtn.hidden = true;
+    const on = () => { if (window.Sfx) Sfx.unlock(); };
+    window.addEventListener('pointerdown', on);
+    window.addEventListener('keydown', on);
+    const hide = el('button', 'okno-hide', 'Ukryj studio');
+    hide.type = 'button';
+    hide.addEventListener('click', () => powiedz({ ukryj: 1 }));
+    document.body.appendChild(hide);
+  }
+
   // kursor i przycisk chowają się po chwili bezczynności
   let idleT = 0;
   function poke() {
@@ -1137,7 +1152,7 @@
   }
 
   renderPairing('');
-  conn = Milion.connect({ role: 'screen', joinPayload: {}, onState, onFx, onStatus, onJoin, onKicked });
+  conn = Milion.connect({ role: 'screen', joinPayload: OKNO ? { pin: Milion.qs('pin'), online: true } : {}, onState, onFx, onStatus, onJoin, onKicked });
 
   // po wczytaniu fontu – ponowne dopasowanie tekstów
   if (document.fonts && document.fonts.ready) {

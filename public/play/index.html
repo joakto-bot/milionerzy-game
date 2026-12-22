@@ -33,7 +33,7 @@
         <p class="p-err" id="join-err" role="alert"></p>
         <button class="p-btn p-btn--primary" id="join-btn" data-testid="join-btn" type="submit">Dołącz</button>
       </form>
-      <p class="p-note">PIN i kod QR są na ekranie w sali.</p>
+      <p class="p-note" id="join-note">PIN i kod QR są na ekranie w sali.</p>
     </section>
 
     <!-- Łączenie / wczytywanie -->
@@ -53,6 +53,16 @@
         <span class="label">Jak się gra</span>
         <p id="hint-text"></p>
       </div>
+    </section>
+
+    <!-- Poczekalnia gry online: zaproszenie, lista osób, start -->
+    <section class="view view--room hidden" id="v-room">
+      <div class="p-room">
+        <div class="p-inv"><p><span class="label">PIN gry</span><b id="room-pin"></b></p><button type="button" class="p-btn" id="room-inv">Zaproś</button></div>
+        <p class="p-note" id="room-note" role="status"></p>
+        <ul class="p-people" id="room-people"></ul>
+      </div>
+      <div class="p-go"><button type="button" class="p-btn p-btn--primary" id="room-start" data-testid="room-start">Zacznij grę</button><p class="p-status" id="room-wait"></p></div>
     </section>
 
     <!-- Eliminacje -->
@@ -115,7 +125,15 @@
       <header class="p-top">
         <span class="p-lvl"><span class="label" id="q-level"></span> <b class="money" id="q-amount"></b></span>
         <span class="p-player" id="q-player"></span>
+        <span class="p-timer hidden" id="q-timer" aria-label="Pozostały czas"></span>
       </header>
+      <div class="p-bar hidden" id="q-barbox"><i id="q-bar"></i></div>
+      <div class="p-lifes hidden" id="q-lifes">
+        <button type="button" class="p-life" data-life="fifty">50:50</button>
+        <button type="button" class="p-life" data-life="audience">Publiczność</button>
+        <button type="button" class="p-life" data-life="phone">Telefon</button>
+      </div>
+      <div class="p-friends hidden" id="q-friends"></div>
       <p class="p-banner hidden" id="q-banner" role="status"></p>
       <div class="lz lz--auto p-q"><div class="lz-in"><p class="p-q-text" id="q-text"></p></div></div>
       <figure class="p-qimg hidden" id="q-img"><span class="p-qimg-frame"><img alt="Zdjęcie do pytania"></span></figure>
@@ -131,6 +149,10 @@
       <div class="p-tipbox" id="q-tipbox" role="status">
         <p class="p-tip-main" id="q-tip-main"></p>
         <p class="p-tipstat" id="q-tips"></p>
+      </div>
+      <div class="p-actions hidden" id="q-actions">
+        <button type="button" class="p-btn" id="q-leave">Rezygnuję</button>
+        <button type="button" class="p-btn p-btn--primary" id="q-final" data-testid="seat-final">Zatwierdź</button>
       </div>
     </section>
 
@@ -191,7 +213,8 @@
       <p class="p-big-text" id="final-text"></p>
       <p class="p-tip-main" id="final-tip"></p>
       <p class="p-tipstat" id="final-tips"></p>
-      <p class="p-big-sub">Patrz na ekran. Prowadzący zaraz zdecyduje, co dalej.</p>
+      <p class="p-big-sub" id="final-sub"></p>
+      <button type="button" class="p-btn p-btn--primary p-again hidden" id="final-again">Jeszcze raz</button>
     </section>
 
     <!-- Koniec gry -->
@@ -214,6 +237,6 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/shared/client.js"></script>
-  <script src="/play/play.js"></script>
+  <script type="module" src="/play/play.js"></script>
 </body>
 </html>

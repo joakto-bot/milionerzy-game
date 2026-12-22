@@ -1,6 +1,8 @@
 /* Telefon ucznia – /play (docs/techniczne/PROTOKOL.md, docs/techniczne/PLAN.md 3.5).
    Dołączenie, lobby, eliminacje, publiczność z typowaniem, głosowanie, telefon do przyjaciela.
    Tekst wyłącznie przez textContent. */
+import { OKNO, powiedz, przejdz, zapros } from '../shared/okno.js';
+
 (function () {
   'use strict';
   const M = window.Milion;
@@ -37,7 +39,13 @@
     voteKey: null, voteSending: null, voteErr: '', voteLocal: null,
     phoneKey: null, phonePick: null, phoneConf: 50, phoneSending: false, phoneErr: '', phoneSent: null,
     tipKey: null, tipSending: null, tipErr: '', tipLocal: null,
+    leaveAt: 0, friends: false, busy: false,
   };
+  // Gra bez prowadzącego (auto) i gra online (bez projektora, zawsze auto).
+  const isAuto = () => !!(S && S.game && S.game.settings.auto);
+  const isNet = () => !!(S && S.game && S.game.settings.online);
+  const isLead = () => !!(S && S.me && S.leadId === S.me.id);
+  const nameOf = (id) => { const p = ((S && S.players) || []).find((x) => x.id === id); return p ? p.name : ''; };
   const seen = { fffStartKey: null, voteKey: null, ringKey: null, winKey: null };
   const lastTap = {};           // ochrona przed podwójnym dotknięciem: klucz → czas
 
@@ -91,6 +99,7 @@
     onState(st) {
       if (!st || st.phase === 'PAIRING') return;
       S = st;
+      if (joinIntent && !joinBusy && toRightPage()) return;
       render();
     },
     onFx: onFx,
@@ -115,6 +124,9 @@
     },
   });
 
+  // Gra online ma jedno okno z ekranem i sterowaniem, gra w sali nie.
+  function toRightPage() { return !!(S && S.me && S.phase !== 'ENDED') && przejdz(isNet(), joinPin, '../play'); }
+
   function doJoin(manual) {
     if (joinBusy) return;
     clearTimeout(retryTimer);
@@ -131,6 +143,7 @@
         M.store.set(K_PIN, joinPin);
         M.store.set(K_PIN_AT, Date.now());
         if (joinName) M.store.set(K_NAME, joinName);
+        if (toRightPage()) return;
         render();
         return;
       }
@@ -200,7 +213,7 @@
   }
 
   // ---------- Widoki ----------
-  const VIEWS = ['join', 'load', 'wait', 'fff', 'fffres', 'big', 'q', 'vote', 'phone', 'final', 'ended'];
+  const VIEWS = ['join', 'load', 'wait', 'room', 'fff', 'fffres', 'big', 'q', 'vote', 'phone', 'final', 'ended'];
   function setView(name, phase) {
     const scene = $('scene');
     if (scene.dataset.phase !== phase) scene.dataset.phase = phase;
@@ -213,6 +226,8 @@
   }
 
   function render() {
+    const mine = !!(S && S.me && S.me.drives && S.round && S.round.question && Q_PHASES.includes(S.phase));
+    powiedz({ pin: S && S.me ? joinPin : '', ruch: mine || (!!S && !!S.me && S.phase === 'FFF_QUESTION' && !S.me.played) || (!!S && !!S.round && !!S.round.audience && S.round.audience.status === 'voting') });
     renderConn();
     if (!S || !S.me) {
       if (joinIntent && (joinBusy || !isUp() || retryTimer)) {
@@ -238,11 +253,16 @@
       return renderBig(ph, {
         ico: 'seat', kicker: 'Na gorącym fotelu', title: r ? r.player.name : '',
         text: 'Trzymaj kciuki! Typuj odpowiedzi, zanim gracz wybierze. Zbierasz punkty w rankingu typerów.',
-        sub: 'Patrz na ekran',
+        sub: isNet() ? '' : 'Patrz na ekran',
       });
     }
     if (ph === 'GAME_OVER' || ph === 'WIN') return renderFinal();
     if (Q_PHASES.includes(ph) && r) {
+      if (me.drives) {
+        if (r.question) return renderQuestion();
+        const st1 = st.game.ladder[r.level - 1];
+        return renderBig(ph, { ico: 'q', kicker: 'Pytanie ' + r.level + ' z ' + st.game.ladder.length, title: st1 ? 'za ' + money(st1.amount) : '', text: r.level > 1 ? 'Masz już ' + money(r.winnings.current) + '.' : 'Powodzenia!', sub: '' });
+      }
       if (me.isHotSeat) return renderHotSeat();
       const ph2 = r.phone;
       if (me.isFriend && ph2 && (ph2.status === 'ringing' || (ph2.status === 'answered' && ui.phoneKey === phoneKeyOf(ph2)))) return renderPhone();
@@ -252,7 +272,7 @@
         return renderBig(ph, {
           ico: 'q', kicker: 'Pytanie ' + r.level + ' z ' + st.game.ladder.length,
           title: step ? 'za ' + money(step.amount) : '',
-          text: 'Gra: ' + r.player.name, sub: 'Patrz na ekran. Pytanie za chwilę.', tips: true,
+          text: 'Gra: ' + r.player.name, sub: isNet() ? 'Pytanie za chwilę.' : 'Patrz na ekran. Pytanie za chwilę.', tips: true,
         });
       }
       return renderQuestion();
@@ -275,7 +295,42 @@
   });
 
   // ---------- Lobby ----------
+  function renderRoom() {
+    setView('room', 'LOBBY');
+    const list = S.players || [];
+    setText($('room-pin'), S.game.pin);
+    setText($('room-note'), list.filter((p) => p.connected).length > 1
+      ? 'Na fotel siada zwycięzca eliminacji. Potem kolej na następną osobę.'
+      : 'Możesz zagrać sam na sam z pytaniami albo zaprosić innych.');
+    const ul = $('room-people');
+    const key = JSON.stringify([list, S.leadId]);
+    if (ul._key !== key) {
+      ul._key = key;
+      ul.textContent = '';
+      list.forEach((p) => {
+        const el = document.createElement('li');
+        const b = document.createElement('b'); b.textContent = p.name; el.append(b);
+        const s = document.createElement('small'); s.textContent = !p.connected ? 'brak połączenia' : p.id === S.leadId ? 'zaczyna grę' : ''; el.append(s);
+        if (isLead() && p.id !== S.me.id) {
+          const x = document.createElement('button'); x.type = 'button'; x.className = 'p-x'; x.textContent = '✕'; x.setAttribute('aria-label', 'Usuń: ' + p.name);
+          x.addEventListener('click', () => leadDo('usun', p.id)); el.append(x);
+        }
+        ul.append(el);
+      });
+    }
+    show($('room-start'), isLead());
+    show($('room-wait'), !isLead());
+    setText($('room-wait'), 'Grę zaczyna ' + (nameOf(S.leadId) || 'pierwsza osoba') + '.');
+  }
+  function leadDo(co, id) {
+    conn.emit('play:lead', { co, id }).then((ack) => { if (!ack || !ack.ok) setText($(currentView === 'final' ? 'final-sub' : 'room-note'), errText(ack)); });
+  }
+  $('room-start').addEventListener('click', () => leadDo('start'));
+  $('final-again').addEventListener('click', () => leadDo('rewanz'));
+  $('room-inv').addEventListener('click', () => { zapros(S.game.pin, 'Droga do Miliona').then((t) => { if (t) setText($('room-note'), t); }); });
+
   function renderLobby() {
+    if (isNet()) return renderRoom();
     setView('wait', 'LOBBY');
     setText($('wait-name'), S.me.name);
     setText($('wait-count'), String(S.playerCount || 0));
@@ -284,7 +339,7 @@
 
   const HINTS = [
     'Eliminacje: dotykaj odpowiedzi po kolei i wyślij. Wygrywa najszybszy z dobrą kolejnością.',
-    'Zwycięzca eliminacji siada na gorącym fotelu i gra na tablecie o najwyższą nagrodę z drabinki.',
+    'Zwycięzca eliminacji siada na gorącym fotelu i gra o najwyższą nagrodę z drabinki.',
     'Typuj odpowiedź, zanim gracz zaznaczy swoją. Za trafienie dostajesz punkty, a najlepsi typerzy trafią na ekran.',
     'Przy kole „Pytanie do publiczności” Twój głos naprawdę pomaga graczowi.',
     'Gracz może do Ciebie „zadzwonić”. Wtedy telefon zawibruje i pokaże pytanie.',
@@ -437,7 +492,7 @@
     // (serwer wysyła wyniki telefonom dopiero od revealAt – do tego czasu results === null)
     if (f && ((f.revealAt && M.now() < f.revealAt) || f.results == null)) {
       return renderBig('FFF_RESULTS', {
-        ico: 'eye', kicker: 'Eliminacje zakończone', title: 'Patrz na ekran!',
+        ico: 'eye', kicker: 'Eliminacje zakończone', title: isNet() ? 'Liczymy czasy' : 'Patrz na ekran!',
         text: 'Za chwilę zobaczysz, kto wygrał.', sub: f.myAnswer ? 'Twoja odpowiedź dotarła.' : '',
       });
     }
@@ -488,9 +543,9 @@
     if (!list.length) top.append(li('', 'Nikt nie odpowiedział poprawnie.'));
     const winner = f && f.winnerId ? results.find((x) => x.playerId === f.winnerId) : null;
     const inTie = f && f.tie && (f.tieCandidates || []).includes(me.id);
-    setText($('res-note'), inTie ? 'Remis. Jesteś wśród remisujących! Patrz na ekran: losowanie.' :
-      f && f.tie ? 'Remis! Zwycięzcę wylosuje prowadzący.' :
-      winner ? 'Na gorący fotel siada: ' + winner.name : 'Prowadzący zdecyduje, co dalej.');
+    setText($('res-note'), inTie ? isNet() ? 'Remis. Losujemy, a Ty masz szansę!' : 'Remis. Jesteś wśród remisujących! Patrz na ekran: losowanie.' :
+      f && f.tie ? isAuto() ? 'Remis! Zwycięzcę wskaże losowanie.' : 'Remis! Zwycięzcę wylosuje prowadzący.' :
+      winner ? 'Na gorący fotel siada: ' + winner.name : isAuto() ? 'Za chwilę gramy dalej.' : 'Prowadzący zdecyduje, co dalej.');
     fit($('v-fffres'));
   }
   function bold(t) { const b = document.createElement('b'); b.textContent = t; return b; }
@@ -547,8 +602,8 @@
       ico: 'trophy', win: true,
       kicker: fromFff ? 'Gratulacje, ' + S.me.name + '!' : S.me.name + ', to Twoja kolej!',
       title: fromFff ? 'Wygrywasz eliminacje!' : 'Siadasz na gorącym fotelu!',
-      text: fromFff ? 'Podejdź do tabletu. Siadasz na gorącym fotelu.' : 'Podejdź do tabletu. Grasz o najwyższą nagrodę.',
-      sub: 'Na tablecie zaznaczasz odpowiedzi i prosisz o koła ratunkowe.',
+      text: isAuto() ? 'Za chwilę pierwsze pytanie. Odpowiadasz tutaj.' : fromFff ? 'Podejdź do tabletu. Siadasz na gorącym fotelu.' : 'Podejdź do tabletu. Grasz o najwyższą nagrodę.',
+      sub: isAuto() ? 'Wybierz odpowiedź, a potem ją zatwierdź. Koła ratunkowe masz pod ręką.' : 'Na tablecie zaznaczasz odpowiedzi i prosisz o koła ratunkowe.',
     });
   }
 
@@ -585,6 +640,7 @@
       default: return errText(ack, 'Nie udało się wysłać typu.');
     }
   }
+  const result0 = (r) => !!r.result || (r.question && r.question.locked);
   function qKeyOf(r) { return r.player.id + '|' + r.level + '|' + (r.question ? r.question.text : ''); }
 
   function renderQuestion() {
@@ -593,28 +649,37 @@
     const q = r.question;
     const v = $('v-q');
     const key = qKeyOf(r);
-    if (ui.tipKey !== key) { ui.tipKey = key; ui.tipSending = null; ui.tipErr = ''; ui.tipLocal = null; }
+    if (ui.tipKey !== key) { ui.tipKey = key; ui.tipSending = null; ui.tipErr = ''; ui.tipLocal = null; ui.leaveAt = 0; ui.friends = false; ui.busy = false; }
     const step = S.game.ladder[r.level - 1];
     setText($('q-level'), 'Pytanie ' + r.level + '/' + S.game.ladder.length);
     setText($('q-amount'), step ? money(step.amount) : '');
-    setText($('q-player'), 'Gra: ' + r.player.name);
+    const drive = !!S.me.drives;
+    v.classList.toggle('is-drive', drive);
+    setText($('q-player'), drive ? '' : 'Gra: ' + r.player.name);
+    const timed = !!r.answerAt && !result0(r);
+    show($('q-timer'), timed);
+    show($('q-barbox'), timed);
     setText($('q-text'), q.text);
     setQuestionImage('q-img', q);
 
     const result = r.result;
     const tips = r.tips || { open: false, count: 0, eligible: 0, percent: null, myTip: null };
-    const myTip = ui.tipSending || tips.myTip || (tips.open ? ui.tipLocal : null);
-    const canTip = !!tips.open && !result && !S.revealing;
+    const canPick = drive && q.shownCount === 4 && !q.locked && !result && !S.revealing && !(r.audience && r.audience.status === 'voting') && !(r.phone && r.phone.status === 'ringing');
+    const myPick = ui.tipSending || q.proposal || q.selected;
+    const myTip = drive ? null : ui.tipSending || tips.myTip || (tips.open ? ui.tipLocal : null);
+    const canTip = drive ? canPick : !!tips.open && !result && !S.revealing;
 
     // Komunikat nad pytaniem
     const banner = $('q-banner');
     let bt = '';
     let reveal = false;
-    if (r.phone && r.phone.status === 'ringing') bt = phoneBanner(r);
+    if (drive && r.audience && r.audience.status === 'voting') bt = 'Publiczność głosuje…';
+    else if (r.phone && r.phone.status === 'ringing') bt = phoneBanner(r);
     else if (S.revealing) { bt = 'Odkrywamy odpowiedź…'; reveal = true; }
     else if (result && result.ok === true) bt = 'Dobra odpowiedź!';
     else if (result && result.ok === false) bt = 'Zła odpowiedź, poprawna: ' + result.correct;
     else if (q.locked) bt = 'Ostateczna odpowiedź: ' + q.selected;
+    else if (drive && r.phone && r.phone.answer) bt = (r.phone.friend ? r.phone.friend.name : 'Przyjaciel') + ' mówi: ' + r.phone.answer.letter + ', pewność ' + r.phone.answer.confidence + '%';
     setText(banner, bt);
     banner.classList.toggle('is-reveal', reveal);
     show(banner, !!bt);
@@ -636,7 +701,7 @@
       const cls = b.classList;
       cls.toggle('is-empty', txt == null);
       cls.toggle('lz--gone', removed);
-      cls.toggle('lz--selected', q.selected === l && !q.locked && !result);
+      cls.toggle('lz--selected', (drive ? myPick : q.selected) === l && !q.locked && !result);
       cls.toggle('lz--locked', q.selected === l && q.locked && !result);
       const correct = result && result.correct === l;
       if (correct && !cls.contains('lz--correct')) cls.add('lz--flash');
@@ -646,15 +711,21 @@
       cls.toggle('is-tip', myTip === l);
       cls.toggle('is-sending', ui.tipSending === l);
       b.disabled = !canTip || txt == null || removed;
-      b.setAttribute('aria-pressed', myTip === l ? 'true' : 'false');
+      b.setAttribute('aria-pressed', (drive ? myPick : myTip) === l ? 'true' : 'false');
     });
+    renderDrive(r, q, drive, canPick, myPick, result);
 
     // Pole typowania
     const main = $('q-tip-main');
     let mt = '';
     let mc = 'p-tip-main';
     const counter = tips.eligible ? ', typuje ' + tips.count + ' z ' + tips.eligible : '';
-    if (result && result.correct && tips.myTip) {
+    if (drive) {
+      if (ui.tipErr) { mt = ui.tipErr; mc += ' is-err'; }
+      else if (result) mt = result.ok ? 'Masz już ' + money(r.winnings.current) + '.' : '';
+      else if (q.shownCount < 4) mt = 'Za chwilę wszystkie odpowiedzi';
+      else if (canPick) mt = myPick ? 'Wybierasz ' + myPick + '. Zatwierdź albo zmień.' : 'Dotknij odpowiedzi. Gwarantowane masz: ' + money(r.winnings.ifWrong) + '.';
+    } else if (result && result.correct && tips.myTip) {
       if (tips.myTip === result.correct) { mt = 'Trafione! +' + TIP_POINTS * r.level + ' pkt'; mc += ' is-hit'; }
       else { mt = 'Pudło. Twój typ: ' + tips.myTip; mc += ' is-miss'; }
     } else if (result) mt = 'Bez typu na to pytanie';
@@ -664,12 +735,71 @@
     else mt = myTip ? 'Twój typ: ' + myTip + '. Czekamy na wynik' : 'Typowanie zamknięte. Gracz wybrał odpowiedź';
     setText(main, mt);
     if (main.className !== mc) main.className = mc;
-    setText($('q-tips'), tipStatText());
+    setText($('q-tips'), drive ? '' : tipStatText());
+    show($('q-tipbox'), !drive || !!mt);
+    tickNow();
     fit(v);
   }
 
+  const LIFE_USED = { used: 'użyte', active: 'trwa' };
+  function renderDrive(r, q, drive, canPick, myPick, result) {
+    const on = drive && !result && !q.locked;
+    show($('q-lifes'), on);
+    show($('q-actions'), on && q.shownCount === 4);
+    show($('q-friends'), on && canPick && ui.friends);
+    if (!on) return;
+    $('q-lifes').querySelectorAll('.p-life').forEach((b) => {
+      const st = r.lifelines[b.dataset.life];
+      show(b, st !== 'disabled');
+      b.disabled = !canPick || st !== 'available' || ui.busy;
+      b.classList.toggle('is-used', st === 'used');
+      b.classList.toggle('is-on', st === 'active' || (b.dataset.life === 'phone' && ui.friends));
+      b.setAttribute('aria-label', b.textContent + (LIFE_USED[st] ? ', ' + LIFE_USED[st] : ''));
+    });
+    const box = $('q-friends');
+    const fr = S.friends || [];
+    const key = fr.map((p) => p.id + p.name).join('|');
+    if (box._key !== key) {
+      box._key = key;
+      box.textContent = '';
+      const t = document.createElement('p'); t.textContent = 'Do kogo dzwonisz?'; box.append(t);
+      fr.slice(0, 12).forEach((p) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'p-btn'; b.textContent = p.name; b.addEventListener('click', () => { ui.friends = false; seatDo('lifeline', { type: 'phone', friendId: p.id }); }); box.append(b); });
+    }
+    const leave = ui.leaveAt && Date.now() - ui.leaveAt < 5000;
+    setText($('q-leave'), leave ? 'Na pewno?' : 'Rezygnuję');
+    $('q-leave').disabled = !canPick || ui.busy;
+    setText($('q-final'), leave ? 'Zabierasz ' + money(r.winnings.current) : myPick ? 'Zatwierdź ' + myPick : 'Wybierz odpowiedź');
+    $('q-final').disabled = leave || !canPick || !myPick || !!ui.tipSending || ui.busy;
+  }
+  function seatDo(co, data) {
+    const key = ui.tipKey;
+    ui.busy = true; ui.tipErr = '';
+    if (currentView === 'q') renderQuestion();
+    return conn.emit('play:seat', Object.assign({ co }, data || {})).then((ack) => {
+      if (ui.tipKey !== key) return;
+      ui.busy = false;
+      if (co === 'propose') ui.tipSending = null;
+      if (!ack || !ack.ok) ui.tipErr = errText(ack); else buzz(20);
+      if (currentView === 'q') renderQuestion();
+    });
+  }
+  $('q-lifes').addEventListener('click', (e) => {
+    const b = e.target.closest('.p-life');
+    if (!b || b.disabled) return;
+    const type = b.dataset.life;
+    if (type === 'phone' && (S.friends || []).length > 1) { ui.friends = !ui.friends; return renderQuestion(); }
+    seatDo('lifeline', { type });
+  });
+  $('q-final').addEventListener('click', () => { if (!doubleTap('final')) seatDo('final'); });
+  $('q-leave').addEventListener('click', () => {
+    if (ui.leaveAt && Date.now() - ui.leaveAt < 5000) { if (Date.now() - ui.leaveAt > 300) { ui.leaveAt = 0; seatDo('leave'); } return; }
+    ui.leaveAt = Date.now();
+    setTimeout(() => { if (currentView === 'q') renderQuestion(); }, 5050);
+    renderQuestion();
+  });
+
   function phoneBanner(r) {
-    const base = r.phone.friend ? r.player.name + ' dzwoni do: ' + r.phone.friend.name : r.player.name + ' dzwoni do przyjaciela';
+    const base = S.me.drives ? 'Dzwonisz do: ' + (r.phone.friend ? r.phone.friend.name : 'przyjaciela') : r.phone.friend ? r.player.name + ' dzwoni do: ' + r.phone.friend.name : r.player.name + ' dzwoni do przyjaciela';
     return base + ', ' + M.fmt.secondsLeft(r.phone.deadline) + ' s';
   }
 
@@ -700,6 +830,7 @@
     const r = S.round;
     const l = b.dataset.letter;
     if (doubleTap('tip' + l)) return;
+    if (S.me.drives) { if (r.question.proposal !== l) { ui.tipSending = l; seatDo('propose', { letter: l }); } return; }
     if (!r.tips || !r.tips.open || r.result) return;
     if ((ui.tipSending || r.tips.myTip) === l) return;     // ten sam typ – nic do wysłania
     const key = ui.tipKey;
@@ -851,7 +982,7 @@
     const win = S.phase === 'WIN';
     const zero = !win && amount === 0;
     setIcon($('final-ico'), win ? 'star' : 'trophy');
-    setText($('final-kicker'), win ? 'Cała drabinka!' : fin && fin.reason === 'walkAway' ? 'Gracz rezygnuje' : 'Koniec gry gracza');
+    setText($('final-kicker'), win ? 'Cała drabinka!' : fin && fin.timeout ? 'Czas minął' : fin && fin.reason === 'walkAway' ? (mePlays ? 'Rezygnujesz' : 'Gracz rezygnuje') : 'Koniec gry gracza');
     // Przy zerze bez wielkiego „0 pkt” – liczy się, jak daleko doszedł
     setText($('final-title'), !r ? '' : zero ? (mePlays ? 'Brawa za odwagę!' : 'Brawa dla: ' + r.player.name) : (mePlays ? 'Wygrywasz' : r.player.name + ' wygrywa'));
     setText($('final-amount'), zero ? '' : money(amount));
@@ -874,6 +1005,9 @@
     setText(ft, tt);
     ft.className = tc;
     setText($('final-tips'), tipStatText());
+    const again = isNet() && !S.goesOn;
+    show($('final-again'), again && isLead());
+    setText($('final-sub'), !isAuto() ? 'Patrz na ekran. Prowadzący zaraz zdecyduje, co dalej.' : S.goesOn ? 'Za chwilę gra następna osoba.' : again && !isLead() ? 'Następną grę zaczyna ' + (nameOf(S.leadId) || 'pierwsza osoba') + '.' : again ? '' : 'Wszyscy już zagrali.');
   }
 
   // ---------- Koniec gry ----------
@@ -907,6 +1041,7 @@
     if (currentView === 'fff' && S.fff && S.fff.deadline) return { d: S.fff.deadline, total: ((S.fff.type === 'single' ? S.game.settings.fffSingleSeconds : S.game.settings.fffSeconds) || 20) * 1000, t: $('fff-timer'), bar: $('fff-bar') };
     const r = S.round;
     if (!r) return null;
+    if (currentView === 'q' && r.answerAt && !result0(r)) return { d: r.answerAt, total: (S.game.settings.answerSeconds || 45) * 1000, t: $('q-timer'), bar: $('q-bar') };
     if (currentView === 'vote' && r.audience) return { d: r.audience.deadline, total: (S.game.settings.audienceSeconds || 20) * 1000, t: $('vote-timer'), bar: $('vote-bar') };
     if (currentView === 'phone' && r.phone) return { d: r.phone.deadline, total: (S.game.settings.phoneSeconds || 30) * 1000, t: $('phone-timer'), bar: $('phone-bar') };
     return null;
@@ -965,6 +1100,7 @@
   });
 
   // ---------- Start ----------
+  if (OKNO) { document.body.classList.add('okno'); setText($('join-note'), 'PIN dostajesz od osoby, która zaprasza do gry.'); $('pin').placeholder = '6 cyfr'; }
   render();
   if (!joinIntent && !joinPin) setTimeout(() => { try { pinIn.focus({ preventScroll: true }); } catch (e) { /* nic */ } }, 50);
   else if (!joinIntent && !joinName) setTimeout(() => { try { nameIn.focus({ preventScroll: true }); } catch (e) { /* nic */ } }, 50);

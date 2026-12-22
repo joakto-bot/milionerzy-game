@@ -160,3 +160,8 @@ body.is-revealing .s-ans:not(.lz--locked) { opacity: .45; }
   .pair-box { height: 110px; }
   .s-win { font-size: 60px; }
 }
+
+/* Gra bez prowadzącego: gracz sam zatwierdza */
+.s-own { display: flex; gap: 12px; justify-content: center; }
+.s-own .btn { min-height: 56px; min-width: 170px; font-size: 20px; }
+.s-own .btn--primary { flex: 0 1 340px; }

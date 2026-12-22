@@ -70,6 +70,12 @@ function createServer(overrides = {}) {
       res.sendFile(path.join(pub, page, 'index.html'));
     });
   }
+  // Gra online: ekran i sterowanie w jednym oknie (adresy na tej stronie są względne, stąd ukośnik na końcu).
+  app.get('/online', (req, res) => {
+    if (!req.path.endsWith('/')) return res.redirect(302, '/online/' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''));
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(pub, 'online', 'index.html'));
+  });
   // Logo: /assets/logo → pierwszy istniejący z logo.png, logo.webp, logo.svg (własne logo = wrzucenie pliku).
   const LOGO_FILES = ['logo.png', 'logo.webp', 'logo.svg'];
   app.get('/assets/logo', (req, res) => {

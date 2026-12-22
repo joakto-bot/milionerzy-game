@@ -213,9 +213,31 @@
     $('s-status').className = 's-status' + (q && prop && !q.locked && st.phase !== 'Q_REVEAL' && prop !== q.selected ? ' is-prop' : '')
       + (revealed ? (res.ok ? ' is-ok' : ' is-bad') : '');
 
+    renderOwn(st, q, pick, prop);
     renderPanels(st);
     renderLadder(st);
   }
+
+  // Bez prowadzącego gracz sam zatwierdza odpowiedź i sam rezygnuje.
+  let leaveAt = 0;
+  function renderOwn(st, q, pick, prop) {
+    const on = st.game.settings.auto && !!q && q.shownCount === 4 && !q.locked && !st.round.result;
+    show($('s-own'), on);
+    if (!on) { leaveAt = 0; return; }
+    const sure = Date.now() - leaveAt < 5000;
+    const letter = prop || q.selected;
+    $('own-leave').textContent = sure ? 'Na pewno?' : 'Rezygnuję';
+    $('own-leave').disabled = !pick;
+    $('own-final').textContent = sure ? 'Zabierasz ' + money(st.round.winnings.current) : letter ? 'Zatwierdź ' + letter : 'Wybierz odpowiedź';
+    $('own-final').disabled = sure || !pick || !letter;
+  }
+  $('own-final').addEventListener('click', async () => { const ack = await conn.emit('seat:final', {}); if (!ack.ok) say(ack.message || 'Nie udało się zatwierdzić.'); });
+  $('own-leave').addEventListener('click', async () => {
+    if (Date.now() - leaveAt < 5000) { leaveAt = 0; const ack = await conn.emit('seat:leave', {}); if (!ack.ok) say(ack.message || 'Nie udało się.'); return; }
+    leaveAt = Date.now();
+    setTimeout(() => { if (S) render(); }, 5050);
+    render();
+  });
 
   function statusText(st) {
     if (flash) return flash;
@@ -234,10 +256,10 @@
     if (r.request) return 'Koło czeka na zgodę: ' + LIFE_NAMES[r.request] + '. Czekaj na prowadzącego.';
     if (!q) return '';
     if (q.locked) return 'Ostateczna odpowiedź: ' + q.selected + '. Trzymamy kciuki!';
-    if (q.shownCount < 4) return 'Prowadzący czyta pytanie i odpowiedzi…';
+    if (q.shownCount < 4) return st.game.settings.auto ? 'Za chwilę wszystkie odpowiedzi…' : 'Prowadzący czyta pytanie i odpowiedzi…';
     if (q.selected && q.proposal && q.proposal !== q.selected) return 'Twoja propozycja: ' + q.proposal + '. Czekaj, aż prowadzący zatwierdzi.';
     if (q.selected) return 'Zaznaczono ' + q.selected + '. Chcesz zmienić? Dotknij innej odpowiedzi.';
-    if (q.proposal) return 'Twoja propozycja: ' + q.proposal + '. Czekaj, aż prowadzący zatwierdzi.';
+    if (q.proposal) return 'Twoja propozycja: ' + q.proposal + (st.game.settings.auto ? '. Zatwierdź albo zmień.' : '. Czekaj, aż prowadzący zatwierdzi.');
     return '';
   }
 

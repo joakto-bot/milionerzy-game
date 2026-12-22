@@ -56,6 +56,8 @@ const MESSAGES = {
   BAD_CONFIDENCE: 'Pewność musi być liczbą od 0 do 100.',
   NO_FFF: 'Zestaw nie ma pytań eliminacyjnych.',
   NO_QUESTION: 'Brak pytania.',
+  NOT_LEAD: 'Grę prowadzi ktoś inny.',
+  NOT_AUTO: 'Tę grę prowadzi prowadzący.',
 };
 
 function fail(error, message) {
@@ -110,6 +112,7 @@ function normalizeSettings(input) {
   out.lifelines = LIFELINES.filter((x) => ll.includes(x));
   for (const [key, [min, max]] of Object.entries(SETTING_RANGES)) out[key] = num(s[key], d[key], min, max);
   for (const key of BOOL_SETTINGS) out[key] = typeof s[key] === 'boolean' ? s[key] : d[key];
+  if (out.online) out.auto = true; // online nie ma prowadzącego
   return out;
 }
 
@@ -387,6 +390,7 @@ function createGame(opts = {}) {
 
   // ---------- Narzędzia ----------
   function commit() {
+    armAuto();
     s.lastActivity = now();
     const important = s.phase !== committedPhase;
     committedPhase = s.phase;
@@ -515,7 +519,7 @@ function createGame(opts = {}) {
     Object.assign(r, {
       questionId: q.id, questionShown: false, questionRepeated: repeated, shownCount: 0, removed: [],
       proposal: null, selected: null, selectStack: [], locked: false,
-      result: null, request: null, audience: null, phone: null, tips: newTips(),
+      result: null, request: null, audience: null, phone: null, tips: newTips(), answerAt: null, answerLeft: null,
     });
     s.phase = 'Q_READY';
     return null;
@@ -627,6 +631,7 @@ function createGame(opts = {}) {
     const r = s.round;
     cancel('audience');
     if (!r || !r.audience || r.audience.status !== 'voting') return;
+    if (s.settings.auto) addComputerVotes();
     r.audience.status = 'closed';
     r.lifelines.audience = 'used';
     fx('audienceClosed');
@@ -689,6 +694,109 @@ function createGame(opts = {}) {
     }
   }
 
+  // ---------- Gra bez prowadzącego ----------
+  // Po każdej zmianie wiadomo, jaki jest następny krok i za ile. Krok to zwykła akcja prowadzącego,
+  // więc reguły są jedne. Czas kroku liczy się od chwili, gdy ten krok stał się następny.
+  const reading = (t) => Math.min(9000, 1500 + String(t || '').length * 62);
+  const others = () => s.players.filter((p) => p.connected && !p.noDevice && !(s.round && p.id === s.round.playerId));
+  const leader = () => (s.settings.online ? s.players.find((p) => p.connected && !p.noDevice) || null : null);
+
+  // Kto następny: jedna osoba siada od razu, przy większej liczbie są eliminacje.
+  function nextPlayer() {
+    const el = fffEligible();
+    if (!el.length) return s.phase === 'FFF_RESULTS' ? HOST.toLobby() : fail('NO_PLAYER', 'Nie ma kto grać. Poczekaj na graczy.');
+    const again = s.phase === 'FFF_RESULTS' ? (s.fffMisses || 0) + 1 : 0;
+    s.fffMisses = again;
+    if (el.length === 1 || again >= 2 || !pickFff()) return HOST.assignPlayer({ playerId: pick(el).id });
+    return HOST.startFff();
+  }
+  const canGoOn = () => fffEligible().length > 0 && pool().playersLeft > 0;
+
+  // Szansa, że komputer (sala albo przyjaciel) trafi: maleje ze szczeblem.
+  function computerPick(q, easy, drop) {
+    const left = LETTERS.filter((l) => !s.round.removed.includes(l));
+    const p = easy - (drop * (s.round.level - 1)) / Math.max(1, s.ladder.length - 1);
+    return random() < p ? q.correct : pick(left.filter((l) => l !== q.correct));
+  }
+  // Przy małej grupie głosuje też sala złożona z komputera, żeby koło miało sens.
+  function addComputerVotes() {
+    if (others().length >= 3) return;
+    const q = question();
+    for (let i = 0; i < 20; i++) s.round.audience.votes[`sala${i}`] = computerPick(q, 0.8, 0.45);
+  }
+
+  function lockIn(letter) {
+    const e = s.round.selected === letter ? null : selectLetter(letter);
+    return e || HOST.lock();
+  }
+  function timeUp() {
+    const letter = s.round.selected || s.round.proposal;
+    if (letter) return lockIn(letter);
+    HOST.walkAway();
+    s.round.final.timeout = true;
+    return null;
+  }
+
+  function autoStep() {
+    const r = s.round;
+    const q = question();
+    const step = (name, ms, run) => ({ key: [s.phase, r ? `${r.playerId}/${r.level}/${r.questionId}` : '', name].join('|'), ms, run });
+    if (s.phase === 'FFF_RESULTS') {
+      const shown = Math.max(0, (s.fff.revealAt || 0) - now());
+      if (s.fff.tie) return step('remis', shown + 2500, () => HOST.drawTie());
+      if (s.fff.winnerId && playerById(s.fff.winnerId)) return step('fotel', shown + 4500, () => HOST.confirmWinner({}));
+      return step('nikt', shown + 4500, nextPlayer);
+    }
+    if (s.phase === 'INTRO_PLAYER') return step('start', 6000, () => HOST.startRound());
+    if (s.phase === 'Q_READY') return step('pytanie', 2200, () => HOST.showQuestion());
+    if (s.phase === 'Q_SHOWN') return step('A', reading(q.text), () => HOST.showAnswer());
+    if (s.phase === 'Q_ANSWERS' && r.shownCount < 4) return step(LETTERS[r.shownCount], 900 + String(q.answers[LETTERS[r.shownCount - 1]] || '').length * 55, () => HOST.showAnswer());
+    if (canPick()) {
+      if (r.audience && r.audience.status === 'voting') return others().length ? null : step('sala', 5000, () => { closeAudience(); return null; });
+      if (r.phone && r.phone.status === 'ringing') {
+        return r.phone.friendId !== 'bot' ? null : step('telefon', 5000, () => {
+          const letter = computerPick(q, 0.92, 0.5);
+          return answerPhone(letter, 50 + 10 * Math.floor(random() * 5));
+        });
+      }
+      return step('czas', Math.max(0, r.answerAt - now()), timeUp);
+    }
+    if (s.phase === 'Q_LOCKED') return step('wynik', 1800, () => HOST.reveal());
+    if (s.phase === 'Q_REVEAL') return step('dalej', r.result.ok ? 5200 : 6000, () => HOST.next());
+    if (inPhase('GAME_OVER', 'WIN') && canGoOn()) return step('nastepny', 11000, nextPlayer);
+    return null;
+  }
+
+  // Czas na odpowiedź stoi, gdy trwa koło ratunkowe, a po nim zostaje co najmniej 15 s.
+  function armAnswerTime() {
+    const r = s.round;
+    if (!r) return;
+    if (canPick() && !lifelineBusy()) {
+      if (!r.answerAt) { r.answerAt = now() + (r.answerLeft || s.settings.answerSeconds * 1000 + 1500); s.auto = null; }
+      const p = playerById(r.playerId);
+      if (s.settings.online && p && !p.connected && r.answerAt > now() + 20000) { r.answerAt = now() + 20000; s.auto = null; }
+    } else if (r.answerAt) {
+      r.answerLeft = Math.max(15000, r.answerAt - now());
+      r.answerAt = null;
+    }
+  }
+
+  function armAuto() {
+    if (!s.settings.auto || disposed) return;
+    if (s.revealing || s.phase === 'ENDED') { cancel('auto'); return; }
+    armAnswerTime();
+    const st = autoStep();
+    if (!st) { cancel('auto'); s.auto = null; return; }
+    if (!s.auto || s.auto.key !== st.key) s.auto = { key: st.key, at: now() + st.ms };
+    schedule('auto', Math.max(s.auto.at, now() + 20), () => {
+      if (s.revealing || s.phase === 'ENDED') return;
+      s.auto = null;
+      const r = st.run();
+      if (r && r.ok === false) { console.error('Automat:', st.key, r.error); s.auto = { key: st.key, at: now() + 5000 }; }
+      commit();
+    });
+  }
+
   // ---------- Akcje prowadzącego ----------
   const HOST = {
     lockJoin(a) {
@@ -738,6 +846,24 @@ function createGame(opts = {}) {
       p.name = uniqueName(n.name, p.id);
       if (s.round && s.round.playerId === p.id) s.round.playerName = p.name;
       if (s.round && s.round.phone && s.round.phone.friendId === p.id) s.round.phone.friendName = p.name;
+      return null;
+    },
+
+    // Start gry bez prowadzącego (przycisk „Zacznij grę”).
+    autoStart() {
+      if (!s.settings.auto) return fail('NOT_AUTO');
+      if (!inPhase('LOBBY', 'GAME_OVER', 'WIN')) return fail('WRONG_PHASE');
+      return nextPlayer();
+    },
+
+    // Od nowa: wszyscy mogą znowu grać, a wyczerpana pula pytań wraca.
+    rematch() {
+      if (!inPhase('LOBBY', 'GAME_OVER', 'WIN')) return fail('WRONG_PHASE');
+      for (const p of s.players) p.played = false;
+      if (pool().playersLeft < 1) HOST.resetQuestions();
+      s.round = null;
+      s.fff = null;
+      s.phase = 'LOBBY';
       return null;
     },
 
@@ -1000,7 +1126,8 @@ function createGame(opts = {}) {
       if (e) return e;
       const r = s.round;
       let friend = null;
-      if (a.friendId != null) {
+      if (a.friendId === 'bot' && s.settings.auto) friend = { id: 'bot', name: 'Komputer' };
+      else if (a.friendId != null) {
         friend = playerById(a.friendId);
         if (!friend || friend.id === r.playerId) return fail('NO_PLAYER');
         if (!friend.connected) return fail('NOT_CONNECTED');
@@ -1134,9 +1261,15 @@ function createGame(opts = {}) {
     });
   }
 
-  function seatLifeline(type) {
+  function seatLifeline(type, friendId) {
     return act(() => {
       if (!LIFELINES.includes(type)) return fail('BAD_LIFELINE');
+      if (s.settings.auto && canPick()) { // bez prowadzącego koło rusza od razu
+        if (type === 'fifty') return HOST.fifty();
+        if (type === 'audience') return HOST.audienceStart();
+        const list = others();
+        return HOST.phoneStart({ friendId: friendId || (list.length ? pick(list).id : 'bot') });
+      }
       if (!inPhase('Q_SHOWN', 'Q_ANSWERS', 'Q_SELECTED')) return fail('WRONG_PHASE');
       const st = s.round.lifelines[type];
       if (st === 'disabled') return fail('LIFELINE_DISABLED');
@@ -1145,6 +1278,42 @@ function createGame(opts = {}) {
       fx('lifelineRequest', { lifeline: type }); // pole `type` zajęte przez typ fx
       return null;
     });
+  }
+
+  // Bez prowadzącego gracz w fotelu sam zatwierdza odpowiedź i sam rezygnuje.
+  function seatFinal() {
+    return act(() => {
+      if (!s.settings.auto) return fail('NOT_AUTO');
+      if (!canPick()) return fail('WRONG_PHASE');
+      if (lifelineBusy()) return fail('LIFELINE_ACTIVE');
+      const letter = s.round.proposal || s.round.selected;
+      return letter ? lockIn(letter) : fail('NO_PROPOSAL', 'Najpierw wybierz odpowiedź.');
+    });
+  }
+  function seatLeave() {
+    return act(() => (s.settings.auto ? HOST.walkAway() : fail('NOT_AUTO')));
+  }
+
+  // Gra online: zaczyna i porządkuje pierwsza osoba w pokoju.
+  function lead(playerId, co, id) {
+    return act(() => {
+      const l = leader();
+      if (!l || l.id !== playerId) return fail('NOT_LEAD');
+      if (co === 'start') return HOST.autoStart();
+      if (co === 'rewanz') return HOST.rematch();
+      if (co === 'usun' && id !== playerId) return HOST.kick({ playerId: id });
+      return fail('UNKNOWN_ACTION');
+    });
+  }
+
+  function answerPhone(letter, confidence) {
+    const r = s.round;
+    cancel('phone');
+    r.phone.answer = { letter, confidence };
+    r.phone.status = 'answered';
+    r.lifelines.phone = 'used';
+    fx('phoneAnswered');
+    return null;
   }
 
   function playFff(playerId, answer, receivedAt) {
@@ -1209,12 +1378,7 @@ function createGame(opts = {}) {
       if (!letter) return fail('BAD_LETTER');
       const c = Number(confidence);
       if (typeof confidence !== 'number' || !Number.isFinite(c) || c < 0 || c > 100) return fail('BAD_CONFIDENCE');
-      cancel('phone');
-      r.phone.answer = { letter, confidence: Math.round(c) };
-      r.phone.status = 'answered';
-      r.lifelines.phone = 'used';
-      fx('phoneAnswered');
-      return null;
+      return answerPhone(letter, Math.round(c));
     });
   }
 
@@ -1270,6 +1434,7 @@ function createGame(opts = {}) {
     for (const role of ['screen', 'seat']) if (s.devices[role]) s.devices[role].connected = false;
     fffNoCloseBefore = now() + RESTORE_FFF_MIN_MS;
     armTimers();
+    armAuto();
   }
 
   return {
@@ -1279,6 +1444,11 @@ function createGame(opts = {}) {
     host,
     seatPropose,
     seatLifeline,
+    seatFinal,
+    seatLeave,
+    lead,
+    leaderId: () => { const l = leader(); return l ? l.id : null; },
+    goesOn: () => !!s.settings.auto && canGoOn(),
     playFff,
     playVote,
     playTip,
