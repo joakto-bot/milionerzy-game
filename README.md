@@ -42,6 +42,14 @@ Gra się o punkty albo wpisane nagrody (np. „Szóstka”, „Plusik”), nie o
 
 ![Panel prowadzącego w trakcie gry](docs/zdjecia/panel.webp)
 
+## Online, bez projektora
+
+![Droga do Miliona online na laptopie i telefonie](docs/zdjecia/online.webp)
+
+Przy nowej grze wybierz **Online, każdy na swoim telefonie albo laptopie**. Każdy otwiera link u siebie i ma na jednym ekranie studio i swoje odpowiedzi, na telefonie albo laptopie. Jedna osoba może też zagrać sama. Gra prowadzi się sama: pokazuje pytanie, odlicza czas i pokazuje wynik. Gracze słyszą się przez zwykłą rozmowę, np. na Messengerze albo Discordzie.
+
+Lektor czyta pytania i prowadzi grę po polsku, angielsku albo niemiecku. Samodzielnie uruchomiona gra używa głosu z przeglądarki; głos AI dodaje strona [Gry telewizyjne](https://github.com/joakto-bot/gry-telewizyjne). Trzy zestawy na start mają po 24 pytania z kategoriami.
+
 ## Kto gdzie siedzi
 
 | Kto | Urządzenie | Adres |
@@ -78,7 +86,7 @@ Skopiuj `.env.example` jako `.env` i ustaw `ADMIN_LOGIN` oraz `ADMIN_PASSWORD`, 
 ```bash
 npm start
 ```
-Otwórz `http://localhost:3000/admin`. Przykładowy zestaw pytań jest od razu na liście.
+Otwórz `http://localhost:3000/admin`. Trzy przykładowe zestawy pytań są od razu na liście.
 
 ### B. Laptop w sieci szkolnej
 W `.env` dopisz adres IP laptopa w sieci Wi-Fi (`ipconfig` / `hostname -I`), żeby kod QR prowadził telefony we właściwe miejsce:
@@ -157,7 +165,7 @@ public/
   play/            telefony uczniów (/play)
   shared/          wspólny styl, klient Socket.IO, dźwięki
   assets/          logo, fonty (tu wrzucasz własne logo i tło)
-data/sets/         przykładowy zestaw pytań (dodawany każdemu nowemu kontu organizatora)
+data/sets/         przykładowe zestawy pytań (dodawane każdemu kontu organizatora)
 scripts/           zakładanie konta organizatora, kopie zapasowe i przywracanie
 test/              testy jednostkowe i integracyjne, e2e/ – pełna gra w przeglądarkach
 docs/              instrukcja, wdrożenie, techniczne/ – plan, protokół, styl
