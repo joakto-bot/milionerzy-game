@@ -17,6 +17,19 @@ Gra się o punkty albo wpisane nagrody (np. „Szóstka”, „Plusik”), nie o
 | ![Nagroda gwarantowana](docs/zdjecia/gwarantowana.webp) | ![Cała drabinka](docs/zdjecia/wygrana.webp) |
 | Nagroda gwarantowana | Cała drabinka |
 
+**Z rozgrywki**
+
+| | |
+|:---:|:---:|
+| ![Wyniki eliminacji](docs/zdjecia/rozgrywka-1.webp) | ![Zapowiedź pytania](docs/zdjecia/rozgrywka-2.webp) |
+| Wyniki eliminacji | Zapowiedź pytania |
+| ![Koło 50:50](docs/zdjecia/rozgrywka-3.webp) | ![Telefon do przyjaciela](docs/zdjecia/rozgrywka-4.webp) |
+| Koło 50:50 | Telefon do przyjaciela |
+| ![Ostateczna odpowiedź](docs/zdjecia/rozgrywka-5.webp) | ![Dobra odpowiedź](docs/zdjecia/rozgrywka-6.webp) |
+| Ostateczna odpowiedź | Dobra odpowiedź |
+| ![Zła odpowiedź](docs/zdjecia/rozgrywka-7.webp) | ![Nagroda gwarantowana zostaje](docs/zdjecia/rozgrywka-8.webp) |
+| Zła odpowiedź | Nagroda gwarantowana zostaje |
+
 **Telefony uczniów**
 
 ![Telefony uczniów](docs/zdjecia/telefony.webp)
