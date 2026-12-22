@@ -122,10 +122,10 @@ function start() {
     console.log(`  organizator: ${config.publicUrl}/admin`);
     console.log(`  projektor:   ${config.publicUrl}/screen`);
     console.log(`  tablet:      ${config.publicUrl}/seat`);
-    console.log(`  uczniowie:   ${config.publicUrl}/play`);
+    console.log(`  uczestnicy:  ${config.publicUrl}/play`);
     if (/^https:/i.test(config.publicUrl) && !config.trustProxy) {
       console.warn('\nUWAGA: PUBLIC_URL zaczyna się od https://, ale gra sama działa na zwykłym http.');
-      console.warn('W sieci lokalnej ustaw PUBLIC_URL=http://<IP>:' + config.port + ' – inaczej QR i linki nie zadziałają');
+      console.warn('W sieci lokalnej ustaw PUBLIC_URL=http://<IP>:' + config.port + ', inaczej QR i linki nie zadziałają');
       console.warn('(przeglądarka pokaże błąd SSL). https:// tylko za serwerem z certyfikatem, np. Caddy z compose.yml.\n');
     }
   });

@@ -155,7 +155,7 @@ function csvToRaw(text) {
     const t = TYPES[fold(get(cells, 'typ'))];
     const answers = { A: get(cells, 'A'), B: get(cells, 'B'), C: get(cells, 'C'), D: get(cells, 'D') };
     const text = get(cells, 'pytanie');
-    if (!t) { errors.push({ path: `wiersz ${line}`, message: 'Nieznany typ – użyj: pytanie, kolejnosc albo eliminacja.' }); continue; }
+    if (!t) { errors.push({ path: `wiersz ${line}`, message: 'Nieznany typ. Użyj: pytanie, kolejnosc albo eliminacja.' }); continue; }
     if (t === 'pytanie') {
       const lvl = get(cells, 'poziom');
       rowOf[`questions[${questions.length}]`] = line;

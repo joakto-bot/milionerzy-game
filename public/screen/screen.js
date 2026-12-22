@@ -280,7 +280,7 @@
   function fffBanner(f, results) {
     const win = results.find((r) => r.playerId === f.winnerId);
     if (f.tie) return { text: 'Remis! O zwycięzcy zdecyduje losowanie', tie: true };
-    if (win) return { text: 'Najszybciej: ' + win.name + ' – ' + secs(win.timeMs), tie: false };
+    if (win) return { text: 'Najszybciej: ' + win.name + ', ' + secs(win.timeMs), tie: false };
     return { text: 'Nikt nie odpowiedział poprawnie', tie: false };
   }
   function markFffRows(f) {
@@ -546,8 +546,8 @@
       tog(c.col, 'gone', removed.includes(L));
       tog(c.col, 'top', closed && max > 0 && v === max);
     });
-    if (closed) setText($('audFoot'), 'Głosowanie zakończone · ' + a.voted + ' ' + plural(a.voted, 'głos', 'głosy', 'głosów'));
-    else setText($('audFoot'), 'Głosów: ' + a.voted + ' / ' + a.eligible + (pc ? '' : ' · wyniki po zamknięciu'));
+    if (closed) setText($('audFoot'), 'Głosowanie zakończone, ' + a.voted + ' ' + plural(a.voted, 'głos', 'głosy', 'głosów'));
+    else setText($('audFoot'), 'Głosów: ' + a.voted + ' / ' + a.eligible + (pc ? '' : ', wyniki po zamknięciu'));
     if (closed) setText($('audClock'), '');
   }
 
@@ -565,7 +565,7 @@
       ans._key = key;
       ans.textContent = '';
       if (answered) {
-        ans.append(document.createTextNode((name || 'Przyjaciel') + ' stawia na '), el('b', '', ph.answer.letter), document.createTextNode(' – pewność ' + (ph.answer.confidence == null ? '?' : ph.answer.confidence) + '%'));
+        ans.append(document.createTextNode((name || 'Przyjaciel') + ' stawia na '), el('b', '', ph.answer.letter), document.createTextNode(', pewność ' + (ph.answer.confidence == null ? '?' : ph.answer.confidence) + '%'));
         const wasAnswered = prev && prev.round && prev.round.phone && prev.round.phone.answer;
         if (!snap && !wasAnswered) replay(ans, 'pop');
       } else if (ph.status === 'ringing') {
@@ -691,7 +691,7 @@
       if (ra._amt !== step.amount) { ra._amt = step.amount; ra.textContent = ''; ra.append(el('span', 'za', 'za'), document.createTextNode(money(step.amount))); fitPrize(ra, 16); }
       tog($('readySafe'), 'hidden', !step.safe);
       const w = r.winnings || {};
-      setText($('readyNote'), L > 1 ? 'Masz już ' + money(w.current) + (w.ifWrong ? ' · gwarantowane ' + money(w.ifWrong) : '') : '');
+      setText($('readyNote'), L > 1 ? 'Masz już ' + money(w.current) + (w.ifWrong ? ', gwarantowane ' + money(w.ifWrong) : '') : '');
       if (enter || (pr && pr.level !== r.level)) replay(ready, 'play');
     }
     const fin = $('finalCard');
@@ -720,8 +720,8 @@
       else if (r.final.reason === 'walkAway') {
         why = 'Rezygnacja';
         const c = r.result && r.result.correct;
-        if (c) why += ' · poprawna odpowiedź: ' + c + (q && q.answers[c] ? ': ' + q.answers[c] : '');
-      } else why = r.final.amount > 0 ? 'Błędna odpowiedź · zostaje nagroda gwarantowana' : 'Brawa za odwagę!';
+        if (c) why += ', poprawna odpowiedź: ' + c + (q && q.answers[c] ? ': ' + q.answers[c] : '');
+      } else why = r.final.amount > 0 ? 'Błędna odpowiedź, zostaje nagroda gwarantowana' : 'Brawa za odwagę!';
       setText($('finalReason'), why);
       if (enter) replay(fin, 'play');
       if (enter && ph === 'WIN') confetti();
@@ -830,7 +830,7 @@
     const chipOn = !!tips && hasQ && ['Q_SHOWN', 'Q_ANSWERS', 'Q_SELECTED'].includes(ph) && (tips.open || tips.count > 0) && tips.eligible > 0;
     tog(chip, 'hidden', !chipOn);
     tog(chip, 'open', chipOn && tips.open);
-    if (chipOn) setText(chip, tips.open ? 'Sala typuje: ' + tips.count + ' z ' + tips.eligible : 'Typy sali: ' + tips.count + ' · zamknięte');
+    if (chipOn) setText(chip, tips.open ? 'Sala typuje: ' + tips.count + ' z ' + tips.eligible : 'Typy sali: ' + tips.count + ', zamknięte');
     if (ph !== 'Q_REVEAL') { $('safeBanner').classList.remove('show'); L_GAME.classList.remove('safe-on'); }
 
     renderLifelines(s, prev);
@@ -916,10 +916,10 @@
     const N = g.ladder.length;
     setText($('rLadder'), N + ' pytań, ostatnie za ' + money(g.ladder[N - 1].amount) + '.');
     const safe = g.ladder.filter((x) => x.safe).map((x) => money(x.amount));
-    setText($('rSafe'), safe.length ? 'Nagrody gwarantowane ★ ' + safe.join(' i ') + ' – tych już nie stracisz.' : 'Po błędzie gra się kończy.');
+    setText($('rSafe'), safe.length ? 'Nagrody gwarantowane ★ ' + safe.join(' i ') + '. Tych już nie stracisz.' : 'Po błędzie gra się kończy.');
     const names = { fifty: '50:50', audience: 'pytanie do publiczności', phone: 'telefon do przyjaciela' };
     const ll = (g.lifelines || []).map((x) => names[x]).filter(Boolean);
-    setText($('rLifelines'), ll.length ? ll.join(', ') + ' – każde koło raz.' : 'W tej grze bez kół ratunkowych.');
+    setText($('rLifelines'), ll.length ? ll.join(', ') + '. Każde koło raz.' : 'W tej grze bez kół ratunkowych.');
   }
 
   // ---------- Główny render ----------

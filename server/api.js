@@ -25,8 +25,8 @@ const GAME_ERRORS = {
   SET_NOT_FOUND: [404, 'Nie znaleziono zestawu.'],
   SET_LOCKED: [423, 'Na tym zestawie trwa już gra. Zakończ ją, aby użyć zestawu ponownie.'],
   BAD_LADDER: [400, 'Niepoprawna drabinka nagród.'],
-  NO_PIN: [503, 'Brak wolnego PIN-u – spróbuj ponownie za chwilę.'],
-  SHUTDOWN: [503, 'Serwer jest właśnie restartowany – spróbuj za chwilę.'],
+  NO_PIN: [503, 'Brak wolnego PIN-u. Spróbuj ponownie za chwilę.'],
+  SHUTDOWN: [503, 'Serwer jest właśnie restartowany. Spróbuj za chwilę.'],
 };
 
 // Jednostka nagród zapisanej gry (stare gry mogły mieć „zł” – pokazujemy „pkt”).
@@ -126,7 +126,7 @@ module.exports = function (app, ctx) {
     const set = db.sets.get(req.params.id);
     if (!set || set.ownerId !== req.user.id) { fail(res, 404, 'NOT_FOUND', 'Nie znaleziono zestawu.'); return null; }
     if (set.lockedByGameId && !allowLocked) {
-      fail(res, 423, 'SET_LOCKED', 'Na tym zestawie trwa gra – do jej zakończenia zestawu nie można oglądać ani zmieniać.');
+      fail(res, 423, 'SET_LOCKED', 'Na tym zestawie trwa gra. Do jej zakończenia zestawu nie można oglądać ani zmieniać.');
       return null;
     }
     return set;
@@ -151,11 +151,11 @@ module.exports = function (app, ctx) {
   // ---------- Zdjęcia ----------
   // Ciało zapytania = surowy plik obrazka (PNG, JPEG, GIF, WebP). Odpowiedź: { ok, url }.
   router.post('/uploads', express.raw({ type: () => true, limit: uploads.MAX_UPLOAD }), (req, res) => {
-    if (!uploadLimiter.take(req.user.id)) return fail(res, 429, 'RATE_LIMIT', 'Za dużo zdjęć naraz – odczekaj chwilę.');
+    if (!uploadLimiter.take(req.user.id)) return fail(res, 429, 'RATE_LIMIT', 'Za dużo zdjęć naraz. Odczekaj chwilę.');
     if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'BAD_INPUT', 'Plik jest pusty.');
     const store = ctx.uploads || uploads.createStore(config.uploadsDir);
     const r = store.save(req.body);
-    if (r.error) return fail(res, 415, 'BAD_TYPE', 'To nie jest obsługiwany obrazek – użyj JPG, PNG, GIF albo WebP.');
+    if (r.error) return fail(res, 415, 'BAD_TYPE', 'To nie jest obsługiwany obrazek. Użyj JPG, PNG, GIF albo WebP.');
     res.status(201).json({ ok: true, url: r.url });
   });
 
@@ -196,7 +196,7 @@ module.exports = function (app, ctx) {
       result = csv.csvToSet(content, { name: nameOverride });
     }
     // Komunikaty walidacji nie zawierają treści pytań – import „na ślepo”.
-    if (!result.ok) return fail(res, 400, 'VALIDATION', 'Plik zawiera błędy – nic nie zaimportowano.', { errors: result.errors.slice(0, 100) });
+    if (!result.ok) return fail(res, 400, 'VALIDATION', 'Plik zawiera błędy. Nic nie zaimportowano.', { errors: result.errors.slice(0, 100) });
     const id = db.sets.create(req.user.id, result.data.name, result.data);
     res.status(201).json({ ok: true, id, name: result.data.name, ...setformat.counts(result.data) });
   });
@@ -210,10 +210,10 @@ module.exports = function (app, ctx) {
     const set = ownSet(req, res);
     if (!set) return;
     const result = setformat.validateSet(req.body);
-    if (!result.ok) return fail(res, 400, 'VALIDATION', 'Zestaw zawiera błędy – popraw zaznaczone pola.', { errors: result.errors });
+    if (!result.ok) return fail(res, 400, 'VALIDATION', 'Zestaw zawiera błędy. Popraw zaznaczone pola.', { errors: result.errors });
     // Blokada mogła pojawić się w międzyczasie – sprawdzamy jeszcze raz tuż przed zapisem.
     const fresh = db.sets.get(set.id);
-    if (!fresh || fresh.lockedByGameId) return fail(res, 423, 'SET_LOCKED', 'Na tym zestawie trwa gra – zapis niemożliwy.');
+    if (!fresh || fresh.lockedByGameId) return fail(res, 423, 'SET_LOCKED', 'Na tym zestawie trwa gra. Zapis niemożliwy.');
     db.sets.update(set.id, result.data.name, result.data);
     res.json(setOut(db.sets.get(set.id)));
   });

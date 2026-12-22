@@ -24,7 +24,7 @@ const MESSAGES = {
   BAD_REQUEST: 'Niepoprawne dane.',
   UNKNOWN_ACTION: 'Nieznana akcja.',
   WRONG_PHASE: 'Ta akcja nie jest teraz dostępna.',
-  BUSY: 'Poczekaj – trwa inna czynność.',
+  BUSY: 'Poczekaj. Trwa inna czynność.',
   REVEALING: 'Trwa odkrywanie odpowiedzi.',
   GAME_ENDED: 'Gra została zakończona.',
   BAD_LETTER: 'Niepoprawna litera odpowiedzi (A–D).',
@@ -40,9 +40,9 @@ const MESSAGES = {
   NOT_ACTIVE: 'To koło ratunkowe teraz nie trwa.',
   NO_REQUEST: 'Nie ma prośby o koło ratunkowe.',
   NO_PLAYER: 'Nie ma takiego uczestnika.',
-  NO_WINNER: 'Nikt nie odpowiedział poprawnie – wybierz gracza ręcznie albo zadaj kolejne pytanie.',
+  NO_WINNER: 'Nikt nie odpowiedział poprawnie. Wybierz gracza ręcznie albo zadaj kolejne pytanie.',
   NO_TIE: 'Nie ma remisu do rozstrzygnięcia.',
-  HOT_SEAT: 'Tego gracza nie można teraz usunąć – siedzi w fotelu.',
+  HOT_SEAT: 'Tego gracza nie można teraz usunąć. Siedzi w fotelu.',
   NOT_CONNECTED: 'Ten uczestnik nie jest połączony.',
   BAD_NAME: 'Imię musi mieć od 1 do 20 znaków.',
   LOCKED: 'Dołączanie do gry jest zablokowane.',
@@ -229,7 +229,7 @@ function poolStatus(s) {
 }
 
 const MSG_NO_QUESTIONS = (missing) => 'Brakuje pytań na ' + (missing.length === 1 ? 'szczeblu ' : 'szczeblach ') + missing.join(', ')
-  + ' – pytania z tego zestawu już padły. Zmień zestaw albo zacznij zestaw od nowa.';
+  + '. Pytania z tego zestawu już padły. Zmień zestaw albo zacznij zestaw od nowa.';
 const MSG_NO_FFF = 'Pytania eliminacyjne się skończyły. Zmień zestaw, zacznij zestaw od nowa albo wybierz gracza ręcznie.';
 
 // ---------- Imiona ----------

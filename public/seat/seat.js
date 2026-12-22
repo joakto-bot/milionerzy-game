@@ -68,7 +68,7 @@
         else wait('Gorący fotel', 'Czekamy na start', 'Gracza na ten fotel wyłonią eliminacje.');
         break;
       case 'FFF_QUESTION':
-        wait('Eliminacje', 'Czekaj – trwają eliminacje', 'Kto najszybciej odpowie poprawnie, usiądzie tutaj.', st.fff && st.fff.deadline);
+        wait('Eliminacje', 'Trwają eliminacje', 'Kto najszybciej odpowie poprawnie, usiądzie tutaj.', st.fff && st.fff.deadline);
         break;
       case 'FFF_RESULTS':
         wait('Eliminacje', 'Eliminacje zakończone', 'Za chwilę poznamy gracza…');
@@ -104,7 +104,7 @@
     $('end-title').textContent = zero ? (r ? r.player.name + ', brawa za odwagę!' : 'Brawa za odwagę!') : (r ? r.player.name + ', w' : 'W') + 'ygrywasz';
     $('end-amount').textContent = f && !zero ? money(f.amount) : '';
     let txt = '';
-    if (f && f.reason === 'win') txt = 'Gratulacje! Doszedłeś do samego końca drogi.';
+    if (f && f.reason === 'win') txt = 'Gratulacje! To sam szczyt drabinki.';
     else if (f && f.reason === 'walkAway') txt = 'Rezygnujesz z dalszej gry i zabierasz to, co już masz.';
     else if (f) txt = 'Tym razem odpowiedź była błędna, ale nagroda gwarantowana zostaje Twoja.';
     const res = r && r.result;
@@ -227,17 +227,17 @@
     if (st.phase === 'Q_READY') return 'Za chwilę pytanie nr ' + r.level + ' za ' + money(r.winnings.playingFor) + '.';
     if (st.revealing) return 'Sprawdzamy odpowiedź…';
     if (st.phase === 'Q_REVEAL' && r.result) {
-      return r.result.ok ? 'Dobrze! Masz już ' + money(r.winnings.current) + '.' : 'Niestety – poprawna odpowiedź to ' + r.result.correct + '.';
+      return r.result.ok ? 'Dobrze! Masz już ' + money(r.winnings.current) + '.' : 'Niestety, poprawna odpowiedź to ' + r.result.correct + '.';
     }
     if (a && a.status === 'voting') return 'Pytamy publiczność… Poczekaj na wynik głosowania.';
-    if (ph && ph.status === 'ringing') return ph.friend ? 'Dzwonisz do: ' + ph.friend.name + '. Przeczytaj pytanie!' : 'Rozmowa z przyjacielem – czas leci!';
-    if (r.request) return 'Poprosiłeś o koło: ' + LIFE_NAMES[r.request] + '. Czekaj na prowadzącego.';
+    if (ph && ph.status === 'ringing') return ph.friend ? 'Dzwonisz do: ' + ph.friend.name + '. Przeczytaj pytanie!' : 'Rozmowa z przyjacielem. Czas leci!';
+    if (r.request) return 'Koło czeka na zgodę: ' + LIFE_NAMES[r.request] + '. Czekaj na prowadzącego.';
     if (!q) return '';
     if (q.locked) return 'Ostateczna odpowiedź: ' + q.selected + '. Trzymamy kciuki!';
     if (q.shownCount < 4) return 'Prowadzący czyta pytanie i odpowiedzi…';
-    if (q.selected && q.proposal && q.proposal !== q.selected) return 'Twoja propozycja: ' + q.proposal + ' – czekaj, aż prowadzący zatwierdzi.';
+    if (q.selected && q.proposal && q.proposal !== q.selected) return 'Twoja propozycja: ' + q.proposal + '. Czekaj, aż prowadzący zatwierdzi.';
     if (q.selected) return 'Zaznaczono ' + q.selected + '. Chcesz zmienić? Dotknij innej odpowiedzi.';
-    if (q.proposal) return 'Twoja propozycja: ' + q.proposal + ' – czekaj, aż prowadzący zatwierdzi.';
+    if (q.proposal) return 'Twoja propozycja: ' + q.proposal + '. Czekaj, aż prowadzący zatwierdzi.';
     return '';
   }
 
@@ -254,7 +254,7 @@
         const t = el('span', 's-timer-sm');
         t.dataset.deadline = a.deadline;
         meta.appendChild(t);
-        meta.appendChild(el('span', null, ' · ' + a.voted + '/' + a.eligible));
+        meta.appendChild(el('span', null, ', ' + a.voted + '/' + a.eligible));
       } else meta.appendChild(el('span', null, 'Wynik'));
       const box = $('aud-bars');
       clear(box);
@@ -272,7 +272,7 @@
           c.appendChild(el('span', 's-bar-l', l));
           box.appendChild(c);
         }
-      } else box.appendChild(el('p', 's-wait-txt', 'Głosowanie trwa – wynik po zamknięciu.'));
+      } else box.appendChild(el('p', 's-wait-txt', 'Głosowanie trwa. Wynik po zamknięciu.'));
     }
     const ph = r.phone;
     show($('p-phone'), !!ph);
@@ -396,7 +396,7 @@
   function setStatus(s) {
     const badge = $('conn-badge');
     const weak = s === 'weak';
-    badge.textContent = weak ? 'Słabe połączenie' : 'Brak połączenia – łączę ponownie…';
+    badge.textContent = weak ? 'Słabe połączenie' : 'Brak połączenia. Łączę ponownie…';
     badge.classList.toggle('conn-badge--weak', weak);
     show(badge, weak || s === 'offline' || (s === 'connecting' && S != null));
   }

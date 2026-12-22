@@ -267,9 +267,9 @@ function validateGameConfig(input = {}) {
         if (s.label !== undefined && s.label !== null && s.label !== '') {
           const label = typeof s.label === 'string' ? cleanText(s.label) : null;
           if (label === null || label.length > PRIZE_LABEL_MAX) {
-            errors.push({ path: `${path}.label`, message: `Szczebel ${i + 1}: nagroda – najwyżej ${PRIZE_LABEL_MAX} znaków.` });
+            errors.push({ path: `${path}.label`, message: `Szczebel ${i + 1}: nagroda może mieć najwyżej ${PRIZE_LABEL_MAX} znaków.` });
           } else if (label && isMoneyUnit(label.replace(/^[\d\s.,]+/, ''))) {
-            errors.push({ path: `${path}.label`, message: `Szczebel ${i + 1}: nagroda nie może być w pieniądzach – użyj np. „pkt”.` });
+            errors.push({ path: `${path}.label`, message: `Szczebel ${i + 1}: nagroda nie może być w pieniądzach. Użyj np. „pkt”.` });
           } else if (label) step.label = label;
         }
         ladder.push(step);
@@ -285,7 +285,7 @@ function validateGameConfig(input = {}) {
   if (src.currency !== undefined) {
     const c = cleanText(src.currency);
     if (c === null || c.length > CURRENCY_MAX) errors.push({ path: 'settings.currency', message: `Jednostka: najwyżej ${CURRENCY_MAX} znaków.` });
-    else if (isMoneyUnit(c)) errors.push({ path: 'settings.currency', message: 'Jednostka nie może być walutą (zł, €…) – gra jest o punkty, nie o pieniądze. Użyj np. „pkt”.' });
+    else if (isMoneyUnit(c)) errors.push({ path: 'settings.currency', message: 'Jednostka nie może być walutą (zł, €…). Gra jest o punkty, nie o pieniądze. Użyj np. „pkt”.' });
     else settings.currency = c;
   }
   if (src.lifelines !== undefined) {

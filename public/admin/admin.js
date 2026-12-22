@@ -1,4 +1,4 @@
-/* Droga do Miliona – panel organizatora (/admin). Bez frameworków.
+/* Droga do Miliona, panel organizatora (/admin). Bez frameworków.
    Widoki: logowanie, zestawy, edytor zestawu, nowa gra, lista gier, szczegóły gry. */
 (function () {
   'use strict';
@@ -21,7 +21,7 @@
   };
   const LIFELINE_NAMES = { fifty: '50:50', audience: 'Pytanie do publiczności', phone: 'Telefon do przyjaciela' };
   const PHASES = {
-    LOBBY: 'Lobby', FFF_QUESTION: 'Eliminacje – pytanie', FFF_RESULTS: 'Eliminacje – wyniki', INTRO_PLAYER: 'Gracz w fotelu',
+    LOBBY: 'Lobby', FFF_QUESTION: 'Eliminacje: pytanie', FFF_RESULTS: 'Wyniki eliminacji', INTRO_PLAYER: 'Gracz w fotelu',
     Q_READY: 'Pytanie gotowe', Q_SHOWN: 'Pytanie', Q_ANSWERS: 'Odpowiedzi', Q_SELECTED: 'Zaznaczona odpowiedź',
     Q_LOCKED: 'Ostateczna odpowiedź', Q_REVEAL: 'Wynik', GAME_OVER: 'Koniec rundy', WIN: 'Wygrana', ENDED: 'Zakończona',
   };
@@ -122,7 +122,7 @@
       btn.textContent = ok ? 'Skopiowano ✓' : 'Nie udało się';
       setTimeout(() => { btn.textContent = old; }, 1800);
     }
-    if (!ok) toast('Nie udało się skopiować – zaznacz tekst i skopiuj ręcznie.', 'bad');
+    if (!ok) toast('Nie udało się skopiować. Zaznacz tekst i skopiuj ręcznie.', 'bad');
   }
 
   function download(name, text, type) {
@@ -151,7 +151,7 @@
     if (res.status === 401 && url !== '/api/login' && url !== '/api/me') {
       me = null;
       editor = null;
-      showLogin('Sesja wygasła – zaloguj się ponownie.');
+      showLogin('Sesja wygasła. Zaloguj się ponownie.');
     }
     return { status: res.status, ok: res.ok, data };
   }
@@ -245,7 +245,7 @@
     if (!r.ok) { render([pageTitle('Zestawy pytań'), errorBox(r.data.message)], 'sets'); return; }
     const sets = r.data;
 
-    const nameInput = h('input', { type: 'text', maxlength: String(LIMITS.name), placeholder: 'np. Biologia – klasa 7b', required: true });
+    const nameInput = h('input', { type: 'text', maxlength: String(LIMITS.name), placeholder: 'np. Biologia, klasa 7b', required: true });
     const createMsg = h('div', { 'aria-live': 'polite' });
     const createForm = h('form', {
       class: 'inline-form',
@@ -273,7 +273,7 @@
         if (box) {
           box.replaceChildren(h('div', { class: 'alert alert--ok', role: 'status' },
             h('p', null, h('strong', { text: 'Zaimportowano: ' }), qCount(res.data.questionCount) + ' i ' + fCount(res.data.fffCount) + '.'),
-            h('p', { class: 'muted', text: 'Treść pytań nie jest pokazywana – możesz od razu utworzyć grę (import „na ślepo”).' })));
+            h('p', { class: 'muted', text: 'Treść pytań nie jest pokazywana. Możesz od razu utworzyć grę (import „na ślepo”).' })));
         }
       } else {
         importMsg.replaceChildren(errorBox(res.data.message || 'Import nie powiódł się.', res.data.errors));
@@ -288,7 +288,7 @@
         h('label', { class: 'btn', for: fileInput.id, tabindex: '0', role: 'button', onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } } }, 'Importuj plik .json / .csv'),
         fileInput,
         h('button', { type: 'button', class: 'btn btn--ghost', onclick: downloadTemplate, text: 'Pobierz szablon CSV' }),
-        h('p', { class: 'field__hint', text: 'CSV: separator ; lub , – kolumny typ;poziom;pytanie;A;B;C;D;poprawna;usun5050;notatka (opcjonalnie zdjecie;zdjecie_A…zdjecie_D z adresami zdjęć). Import pokazuje tylko liczbę pytań.' })),
+        h('p', { class: 'field__hint', text: 'CSV z kolumnami typ;poziom;pytanie;A;B;C;D;poprawna;usun5050;notatka (opcjonalnie zdjecie;zdjecie_A…zdjecie_D z adresami zdjęć). Import pokazuje tylko liczbę pytań.' })),
       importMsg);
 
     const list = sets.length ? h('ul', { class: 'set-list' }, sets.map(setItem)) :
@@ -320,9 +320,9 @@
       h('div', { class: 'set-item__main' },
         h('h3', { class: 'set-item__name' }, locked ? h('span', { class: 'lock-badge', title: 'Trwa gra na tym zestawie' }, lockIcon(), h('span', { class: 'sr-only', text: 'Zablokowany: ' })) : null, s.name),
         h('p', { class: 'set-item__meta' },
-          h('span', { text: qCount(s.questionCount) }), ' · ', h('span', { text: fCount(s.fffCount) }), ' · ',
+          h('span', { text: qCount(s.questionCount) }), ', ', h('span', { text: fCount(s.fffCount) }), ', ',
           h('span', { class: 'muted', text: 'zmieniono ' + fmtDate(s.updatedAt) })),
-        locked ? h('p', { class: 'set-item__note warn', text: 'Trwa gra na tym zestawie – do jej zakończenia nie można go oglądać ani zmieniać.' })
+        locked ? h('p', { class: 'set-item__note warn', text: 'Trwa gra na tym zestawie. Do jej zakończenia nie można go oglądać ani zmieniać.' })
           : (!ready ? h('p', { class: 'set-item__note muted', text: 'Do gry potrzeba co najmniej 12 pytań i 1 pytania eliminacyjnego.' }) : null)),
       h('div', { class: 'set-item__actions' },
         locked ? h('button', { type: 'button', class: 'btn btn--sm', disabled: true, text: 'Edytuj' })
@@ -391,9 +391,9 @@
       countText(n, 'szczebel', 'szczeble', 'szczebli') + ').';
     const low = est.players < 3;
     return h('p', { class: 'capacity' + (low ? ' warn' : ''), role: low ? 'alert' : null },
-      h('span', { text: (low ? '⚠ ' : '') + txt }),
-      low ? h('span', { text: ' To mało na lekcję – dodaj pytania' + (est.weak.length ? ', zwłaszcza na ' + (est.weak.length === 1 ? 'poziomie ' : 'poziomach ') + est.weak.join(', ') : ' na wszystkich poziomach') + '.' }) : null,
-      h('span', { class: 'capacity__note', text: ' Liczone tak, jakby każdy gracz doszedł do końca drabinki – w praktyce zwykle starczy na więcej.' }));
+      h('span', { text: txt }),
+      low ? h('span', { text: ' To mało na lekcję. Dodaj pytania' + (est.weak.length ? ', zwłaszcza na ' + (est.weak.length === 1 ? 'poziomie ' : 'poziomach ') + est.weak.join(', ') : ' na wszystkich poziomach') + '.' }) : null,
+      h('span', { class: 'capacity__note', text: ' Liczone tak, jakby każdy gracz doszedł do końca drabinki. W praktyce zwykle starczy na więcej.' }));
   }
   const ladderLength = () => loadGameConfig().ladder.length;
 
@@ -524,7 +524,7 @@
     } catch (e) { throw new Error('Brak połączenia z serwerem.'); }
     let data = null;
     try { data = await res.json(); } catch (e) { data = null; }
-    if (res.status === 401) { me = null; editor = null; showLogin('Sesja wygasła – zaloguj się ponownie.'); throw new Error('Sesja wygasła.'); }
+    if (res.status === 401) { me = null; editor = null; showLogin('Sesja wygasła. Zaloguj się ponownie.'); throw new Error('Sesja wygasła.'); }
     if (!res.ok || !data || !data.url) throw new Error((data && data.message) || 'Nie udało się wgrać zdjęcia.');
     return data.url;
   }
@@ -572,7 +572,7 @@
 
     let main;
     if (url) {
-      const img = h('img', { class: 'imgpick__img', src: url, alt: opts.label + ' – podgląd' });
+      const img = h('img', { class: 'imgpick__img', src: url, alt: opts.label + ', podgląd' });
       img.addEventListener('error', () => { box.classList.add('is-broken'); status.textContent = 'Nie da się wczytać zdjęcia.'; });
       const change = h('button', { type: 'button', class: 'btn btn--sm btn--ghost', onclick: pick, text: 'Zmień', 'aria-label': 'Zmień: ' + opts.label });
       const del = h('button', {
@@ -584,7 +584,7 @@
         h('div', { class: 'imgpick__tools' }, change, del, status)];
     } else {
       const add = h('button', { type: 'button', class: 'btn btn--sm btn--ghost imgpick__add', onclick: pick, 'aria-label': 'Dodaj: ' + opts.label },
-        h('span', { class: 'imgpick__ico', 'aria-hidden': 'true', text: '🖼' }), opts.compact ? 'Zdjęcie' : 'Dodaj zdjęcie');
+        opts.compact ? 'Zdjęcie' : 'Dodaj zdjęcie');
       if (opts.focusKey) editor.focusEls.set(opts.focusKey, add);
       main = [add, opts.compact ? null : h('span', { class: 'imgpick__hint', text: 'albo upuść tu plik (JPG, PNG, GIF, WebP)' }), status];
     }
@@ -638,7 +638,7 @@
       generalErrs(q),
       edText(q, 'text', 'Treść pytania', { max: LIMITS.question, multiline: true, rows: 2 }),
       h('div', { class: 'field qcard__img' },
-        h('span', { class: 'field__label', text: 'Zdjęcie do pytania (opcjonalnie – na projektorze na środku, w ramce)' }),
+        h('span', { class: 'field__label', text: 'Zdjęcie do pytania (opcjonalnie, na projektorze na środku, w ramce)' }),
         imagePicker(q, {
           label: 'zdjęcie do pytania', focusKey: id + ':image', errs: errFor(q, 'image'),
           get: () => q.image, set: (u) => { if (u) q.image = u; else delete q.image; },
@@ -646,7 +646,7 @@
       h('div', { class: 'ans-grid' + (errFor(q, 'answers') ? ' has-err' : '') }, LETTERS.map((L) => edText(q, L, L, {
         max: LIMITS.answer, letter: true, errKey: 'answers.' + L,
         class: q.correct === L ? 'is-correct' : (fifty.includes(L) ? 'is-fifty' : ''),
-        placeholder: q.answerImages && q.answerImages[L] ? 'podpis (opcjonalnie – jest zdjęcie)' : null,
+        placeholder: q.answerImages && q.answerImages[L] ? 'podpis (opcjonalnie, jest zdjęcie)' : null,
         get: () => q.answers[L], set: (v) => { q.answers[L] = v; },
         extra: imagePicker(q, {
           label: 'zdjęcie odpowiedzi ' + L, compact: true, focusKey: id + ':answerImages.' + L, errs: errFor(q, 'answerImages.' + L),
@@ -666,7 +666,7 @@
         }),
         pills({
           legend: 'Usuń przy 50:50 (opcjonalnie)', type: 'checkbox', focusKey: id + ':fiftyRemove', errs: errFor(q, 'fiftyRemove'),
-          hint: fifty.length === 2 ? 'Wybrane dwie błędne odpowiedzi.' : (fifty.length === 1 ? 'Zaznacz jeszcze jedną – albo żadnej (wtedy losowo).' : 'Brak wyboru = serwer wylosuje dwie błędne.'),
+          hint: fifty.length === 2 ? 'Wybrane dwie błędne odpowiedzi.' : (fifty.length === 1 ? 'Zaznacz jeszcze jedną albo żadnej (wtedy losowo).' : 'Brak wyboru = serwer wylosuje dwie błędne.'),
           items: LETTERS.map((L) => ({ value: L, label: L, checked: fifty.includes(L), disabled: q.correct === L || (fifty.length >= 2 && !fifty.includes(L)), cls: 'pill--gone' })),
           onchange: (L, on) => {
             let f = (q.fiftyRemove || []).filter((x) => x !== L);
@@ -676,7 +676,7 @@
             markDirty(); rerenderCard(q, id + ':fiftyRemove:' + L);
           },
         })),
-      edText(q, 'note', 'Notatka / ciekawostka (opcjonalnie – prowadzący widzi ją po odkryciu)', { max: LIMITS.note, multiline: true, rows: 2 }));
+      edText(q, 'note', 'Notatka / ciekawostka (opcjonalnie, prowadzący widzi ją po odkryciu)', { max: LIMITS.note, multiline: true, rows: 2 }));
     editor.cards.set(q, card);
     return card;
   }
@@ -831,17 +831,17 @@
     });
     if (allErrs.length) {
       summary = h('div', { class: 'alert alert--bad', role: 'alert', id: 'ed-errors', tabindex: '-1' },
-        h('p', null, h('strong', { text: 'Nie zapisano – popraw ' + countText(allErrs.length, 'błąd', 'błędy', 'błędów') + ':' })),
+        h('p', null, h('strong', { text: 'Nie zapisano. Popraw ' + countText(allErrs.length, 'błąd', 'błędy', 'błędów') + ':' })),
         h('ul', { class: 'err-list' }, allErrs.slice(0, 50).map((e) => h('li', null,
           e.key ? h('button', { type: 'button', class: 'linkish', onclick: () => focusField(e.key) }, e.label ? e.label + ': ' : '', e.msg) : e.msg))),
         allErrs.length > 50 ? h('p', { class: 'muted', text: '…i ' + (allErrs.length - 50) + ' więcej.' }) : null);
     }
 
     const info = h('div', { class: 'card ed-info' },
-      h('p', null, h('strong', { text: qCount(ed.questions.length) }), ' · ', h('strong', { text: fCount(ed.fff.length) }), ' · ',
+      h('p', null, h('strong', { text: qCount(ed.questions.length) }), ', ', h('strong', { text: fCount(ed.fff.length) }), ', ',
         ready ? h('span', { class: 'ok', text: 'zestaw gotowy do gry ✓' }) : h('span', { class: 'warn', text: 'do gry potrzeba co najmniej 12 pytań i 1 eliminacji' })),
       ed.questions.length ? capacityNode(byLevel.map((a) => a.length), ladderLength()) : null,
-      emptyLevels.length ? h('p', { class: 'warn', text: 'Brak pytań na ' + (emptyLevels.length === 1 ? 'poziomie ' : 'poziomach ') + emptyLevels.join(', ') + ' – gra weźmie wtedy pytanie z najbliższego poziomu.' }) : null,
+      emptyLevels.length ? h('p', { class: 'warn', text: 'Brak pytań na ' + (emptyLevels.length === 1 ? 'poziomie ' : 'poziomach ') + emptyLevels.join(', ') + '. Gra weźmie wtedy pytanie z najbliższego poziomu.' }) : null,
       h('nav', { class: 'lvl-jump', 'aria-label': 'Przejdź do poziomu' },
         byLevel.map((a, i) => h('button', { type: 'button', class: 'lvl-chip' + (a.length ? '' : ' is-empty'), onclick: () => scrollToId('lvl-' + (i + 1)), 'aria-label': 'Poziom ' + (i + 1) + ': ' + qCount(a.length) },
           h('span', { class: 'lvl-chip__n', text: String(i + 1) }), h('span', { class: 'lvl-chip__c', text: String(a.length) }))),
@@ -853,7 +853,7 @@
       return h('section', { class: 'lvl', id: 'lvl-' + l, 'aria-labelledby': 'lvl-h-' + l },
         h('div', { class: 'rail-row lvl-head' },
           h('div', { class: 'lz lz--sm lvl-badge' + (qs.length ? '' : ' lz--dim') }, h('div', { class: 'lz-in' },
-            h('h3', { id: 'lvl-h-' + l }, h('span', { class: 'lz-letter', text: 'Poziom ' + l }), h('span', { class: 'lvl-count', text: ' · ' + qCount(qs.length) }))))),
+            h('h3', { id: 'lvl-h-' + l }, h('span', { class: 'lz-letter', text: 'Poziom ' + l }), h('span', { class: 'lvl-count', text: ', ' + qCount(qs.length) }))))),
         qs.length ? null : h('p', { class: 'lvl-empty warn', text: 'Brak pytań na tym poziomie.' }),
         qs.map(questionCard),
         h('button', { type: 'button', class: 'btn btn--ghost btn--sm lvl-add', onclick: () => addQuestion(l), text: '+ Dodaj pytanie na poziomie ' + l }));
@@ -862,9 +862,9 @@
     const fffSec = h('section', { class: 'lvl lvl--fff', id: 'sec-fff', 'aria-labelledby': 'fff-h' },
       h('div', { class: 'rail-row lvl-head' },
         h('div', { class: 'lz lz--sm lz--gold lvl-badge lvl-badge--wide' }, h('div', { class: 'lz-in' },
-          h('h3', { id: 'fff-h' }, h('span', { class: 'lz-letter', text: 'Eliminacje' }), h('span', { class: 'lvl-count', text: ' · ' + ed.fff.length }))))),
+          h('h3', { id: 'fff-h' }, h('span', { class: 'lz-letter', text: 'Eliminacje' }), h('span', { class: 'lvl-count', text: ', ' + ed.fff.length }))))),
       h('p', { class: 'muted', text: 'Pytania „kto pierwszy” do wyboru gracza do fotela: ułożenie czterech odpowiedzi w kolejności albo jedna poprawna.' }),
-      ed.fff.length ? null : h('p', { class: 'lvl-empty warn', text: 'Brak pytań eliminacyjnych – gra wymaga co najmniej jednego.' }),
+      ed.fff.length ? null : h('p', { class: 'lvl-empty warn', text: 'Brak pytań eliminacyjnych. Gra wymaga co najmniej jednego.' }),
       ed.fff.map(fffCard),
       h('button', { type: 'button', class: 'btn btn--ghost btn--sm lvl-add', onclick: addFff, text: '+ Dodaj pytanie eliminacyjne' }));
 
@@ -975,7 +975,7 @@
     let anyReady = false;
     for (const s of sets) {
       const tooSmall = s.questionCount < Math.max(12, cfg.ladder.length) || s.fffCount < 1;
-      const why = s.locked ? ' – trwa gra' : (tooSmall ? ' – za mało pytań' : '');
+      const why = s.locked ? ', trwa gra' : (tooSmall ? ', za mało pytań' : '');
       if (!s.locked && !tooSmall) anyReady = true;
       setSel.append(h('option', { value: s.id, disabled: s.locked || tooSmall, selected: s.id === preselect && !s.locked && !tooSmall,
         text: s.name + ' (' + qCount(s.questionCount) + ', ' + fCount(s.fffCount) + ')' + why }));
@@ -990,7 +990,7 @@
       h('h2', { class: 'label', id: 'ng-set', text: '1. Zestaw pytań' }),
       field('Zestaw', setSel, { hint: 'Gra dostaje kopię zestawu; na czas gry zestaw jest zablokowany w edytorze.' }),
       capBox,
-      anyReady ? null : h('p', { class: 'warn', text: 'Żaden zestaw nie nadaje się do gry – potrzeba co najmniej 12 pytań i 1 eliminacji.' }));
+      anyReady ? null : h('p', { class: 'warn', text: 'Żaden zestaw nie nadaje się do gry. Potrzeba co najmniej 12 pytań i 1 eliminacji.' }));
 
     // Drabinka. Nagroda na szczeblu: liczba (np. 500 → „500 pkt”) albo dowolny tekst („Szóstka”, „Plusik”).
     // Gdy choć jeden szczebel ma tekst, każdy szczebel pokazuje swój tekst, a wartości to tylko kolejność (1, 2, 3…).
@@ -1029,7 +1029,7 @@
           preview.textContent = prizeText(step);
           checkLadder();
         });
-        const safe = h('input', { type: 'checkbox', checked: step.safe, id: uid('safe'), 'aria-label': 'Szczebel ' + (i + 1) + ' – nagroda gwarantowana' });
+        const safe = h('input', { type: 'checkbox', checked: step.safe, id: uid('safe'), 'aria-label': 'Szczebel ' + (i + 1) + ', nagroda gwarantowana' });
         safe.addEventListener('change', () => { step.safe = safe.checked; row.classList.toggle('is-safe', safe.checked); });
         const del = h('button', { type: 'button', class: 'btn btn--sm btn--ghost btn--icon', 'aria-label': 'Usuń szczebel ' + (i + 1), disabled: n <= 3, text: '✕',
           onclick: () => { cfg.ladder.splice(i, 1); renderLadder(Math.min(i, cfg.ladder.length - 1)); } });
@@ -1049,23 +1049,23 @@
     function checkLadder() {
       const bad = [];
       const text = textMode();
-      if (M.isMoneyUnit(unit())) bad.push('jednostka nie może być walutą (zł, € …) – gra jest o punkty, nie o pieniądze');
+      if (M.isMoneyUnit(unit())) bad.push('jednostka nie może być walutą (zł, € …). Gra jest o punkty, nie o pieniądze');
       cfg.ladder.forEach((s, i) => {
         const where = 'szczebel ' + (i + 1) + ': ';
         if (s.label) { if (moneyish(s.label)) bad.push(where + 'nagroda nie może być w pieniądzach (wpisz np. pkt)'); return; }
-        if (!Number.isInteger(s.amount) || s.amount < 1) bad.push(where + 'wpisz nagrodę – liczbę albo tekst');
+        if (!Number.isInteger(s.amount) || s.amount < 1) bad.push(where + 'wpisz nagrodę: liczbę albo tekst');
         else if (s.amount > 1e9) bad.push(where + 'za duża liczba');
         else if (!text && i > 0 && Number.isInteger(cfg.ladder[i - 1].amount) && s.amount <= cfg.ladder[i - 1].amount) bad.push(where + 'nagroda musi być większa niż niżej');
       });
       updateCapacity();
-      ladderMsg.replaceChildren(...(bad.length ? [h('p', { class: 'err', text: 'Popraw drabinkę – ' + bad.join('; ') + '.' })] : []));
+      ladderMsg.replaceChildren(...(bad.length ? [h('p', { class: 'err', text: 'Popraw drabinkę: ' + bad.join('; ') + '.' })] : []));
       return bad.length === 0;
     }
     currencyInput.addEventListener('input', () => renderLadder());
     renderLadder();
     const ladderCard = h('section', { class: 'card ng-card', 'aria-labelledby': 'ng-ladder' },
       h('h2', { class: 'label', id: 'ng-ladder', text: '2. Drabinka nagród' }),
-      h('p', { class: 'field__hint', text: 'Od najwyższej nagrody do najniższej. Wpisz liczbę (np. 500) albo dowolny tekst, np. „Szóstka”, „Plusik”, „Wolne od zadania”. Nagroda gwarantowana zostaje graczowi po błędnej odpowiedzi. Gra jest o punkty – waluty (zł, €) nie są dozwolone.' }),
+      h('p', { class: 'field__hint', text: 'Od najwyższej nagrody do najniższej. Wpisz liczbę (np. 500) albo dowolny tekst, np. „Szóstka”, „Plusik”, „Wolne od zadania”. Nagroda gwarantowana zostaje graczowi po błędnej odpowiedzi. Gra jest o punkty. Waluty (zł, €) nie są dozwolone.' }),
       ladderBox, ladderMsg,
       h('div', { class: 'tools__row' },
         h('button', { type: 'button', class: 'btn btn--sm', text: '+ Dodaj szczebel na górze', onclick: () => {
@@ -1076,8 +1076,8 @@
           renderLadder(cfg.ladder.length - 1);
         } }),
         h('button', { type: 'button', class: 'btn btn--sm btn--ghost', text: 'Przywróć domyślną', onclick: () => { cfg.ladder = clone(DEFAULT_LADDER); renderLadder(); } })),
-      h('datalist', { id: 'ng-cur' }, h('option', { value: 'pkt' }), h('option', { value: 'punktów' }), h('option', { value: 'gwiazdek' }), h('option', { value: '⭐' })),
-      field('Jednostka punktów (dla nagród liczbowych)', currencyInput, { class: 'w-short-field', hint: 'np. pkt – albo zostaw puste.' }));
+      h('datalist', { id: 'ng-cur' }, h('option', { value: 'pkt' }), h('option', { value: 'punktów' }), h('option', { value: 'gwiazdek' })),
+      field('Jednostka punktów (dla nagród liczbowych)', currencyInput, { class: 'w-short-field', hint: 'np. pkt. Możesz zostawić puste.' }));
 
     // Ustawienia
     const lifeInputs = {};
@@ -1103,12 +1103,12 @@
       h('div', { class: 'num-grid' },
         field('Eliminacje „ułóż w kolejności” (s)', fffIn),
         field('Eliminacje „jedna odpowiedź” (s)', fffSingleIn),
-        field('Wyniki eliminacji na telefonach po (s)', fffRevealIn, { hint: 'Tyle sekund po zamknięciu eliminacji telefony pokażą wyniki – wcześniej projektor zdąży ogłosić zwycięzcę.' }),
+        field('Wyniki eliminacji na telefonach po (s)', fffRevealIn, { hint: 'Tyle sekund po zamknięciu eliminacji telefony pokażą wyniki. Wcześniej projektor zdąży ogłosić zwycięzcę.' }),
         field('Głosowanie publiczności (s)', audIn),
         field('Telefon do przyjaciela (s)', phoneIn),
         field('Suspens przed wynikiem (s)', revealIn, { hint: 'Pauza między „Odkryj” a pokazaniem wyniku.' })),
       h('div', { class: 'checks' },
-        h('label', { class: 'check' }, suspenseCb, h('span', null, 'Suspens rośnie ze szczeblem', h('span', { class: 'check__hint', text: ' – krócej na początku drabinki, dłużej przy najwyższych nagrodach' }))),
+        h('label', { class: 'check' }, suspenseCb, h('span', null, 'Suspens rośnie ze szczeblem', h('span', { class: 'check__hint', text: ': krócej na początku drabinki, dłużej przy najwyższych nagrodach' }))),
         h('label', { class: 'check' }, liveCb, h('span', { text: 'Słupki publiczności rosną na żywo na projektorze' })),
         h('label', { class: 'check' }, soundCb, h('span', { text: 'Dźwięki na projektorze' }))));
 
@@ -1205,8 +1205,8 @@
         h('h3', { class: 'game-item__set', text: g.setName || '—' }),
         h('p', { class: 'set-item__meta' }, statusBadge(g),
           g.phase && live ? h('span', { class: 'muted', text: ' ' + (PHASES[g.phase] || g.phase) }) : null,
-          ' · ', countText(g.rounds || 0, 'runda', 'rundy', 'rund'),
-          ' · ', h('span', { class: 'muted', text: fmtDate(g.createdAt) }))),
+          ', ', countText(g.rounds || 0, 'runda', 'rundy', 'rund'),
+          ', ', h('span', { class: 'muted', text: fmtDate(g.createdAt) }))),
       h('div', { class: 'set-item__actions' },
         h('a', { class: 'btn btn--sm', href: '#/game/' + encodeURIComponent(g.id), text: live ? 'Szczegóły' : 'Historia' }),
         live ? h('button', { type: 'button', class: 'btn btn--sm btn--ghost', onclick: () => newHostLink(g), text: 'Nowy link prowadzącego' }) : null,
@@ -1249,7 +1249,7 @@
     blocks.push(pageTitle('Gra ' + g.pin, h('a', { class: 'btn btn--ghost btn--sm', href: '#/games', text: '← Wszystkie gry' })));
 
     blocks.push(h('section', { class: 'card game-hero', 'aria-label': 'PIN i stan gry' },
-      h('div', null, h('p', { class: 'label', text: 'PIN dla uczniów' }), pinBlock(g.pin)),
+      h('div', null, h('p', { class: 'label', text: 'PIN dla uczestników' }), pinBlock(g.pin)),
       h('div', { class: 'game-hero__meta' },
         h('p', null, statusBadge(g), live && g.phase ? h('span', { class: 'muted', text: ' ' + (PHASES[g.phase] || g.phase) }) : null),
         h('p', null, h('span', { class: 'muted', text: 'Zestaw: ' }), g.setName || '—'),
@@ -1261,7 +1261,7 @@
         blocks.push(h('section', { class: 'card host-card', 'aria-labelledby': 'host-h' },
           h('h2', { class: 'label', id: 'host-h', text: 'Link prowadzącego' }),
           h('div', { class: 'alert alert--warn', role: 'note' },
-            h('p', null, h('strong', { text: 'Link jest tajny. ' }), 'Kto go ma, steruje grą. Przekaż go tylko prowadzącemu – nie pokazuj na projektorze. Link nie jest przechowywany: po zamknięciu tej strony da się tylko wygenerować nowy.')),
+            h('p', null, h('strong', { text: 'Link jest tajny. ' }), 'Kto go ma, steruje grą. Przekaż go tylko prowadzącemu. Nie pokazuj na projektorze. Link nie jest przechowywany: po zamknięciu tej strony da się tylko wygenerować nowy.')),
           h('div', { class: 'host-card__grid' },
             h('div', null,
               copyRow('Link prowadzącego', created.hostUrl, { primary: true, open: true, hint: 'Otwórz na laptopie prowadzącego (nie na komputerze przy projektorze).' })),
@@ -1271,20 +1271,20 @@
       } else {
         blocks.push(h('section', { class: 'card host-card', 'aria-labelledby': 'host-h' },
           h('h2', { class: 'label', id: 'host-h', text: 'Link prowadzącego' }),
-          h('p', { class: 'muted', text: 'Link prowadzącego pokazujemy tylko raz, zaraz po utworzeniu gry. Jeśli go nie masz, wygeneruj nowy – stary przestanie działać.' }),
+          h('p', { class: 'muted', text: 'Link prowadzącego pokazujemy tylko raz, zaraz po utworzeniu gry. Jeśli go nie masz, wygeneruj nowy. Stary przestanie działać.' }),
           h('button', { type: 'button', class: 'btn btn--primary', onclick: () => newHostLink(g, reload), text: 'Nowy link prowadzącego' })));
       }
 
       blocks.push(h('section', { class: 'card', 'aria-labelledby': 'dev-h' },
         h('h2', { class: 'label', id: 'dev-h', text: 'Urządzenia w sali' }),
         h('ol', { class: 'steps' },
-          h('li', null, 'Na komputerze przy projektorze otwórz adres projektora, a na tablecie gracza – adres tabletu. Każde pokaże 6-znakowy kod parowania.'),
+          h('li', null, 'Na komputerze przy projektorze otwórz adres projektora, a na tablecie gracza adres tabletu. Każde pokaże 6-znakowy kod parowania.'),
           h('li', null, 'Prowadzący otwiera swój link i wpisuje te kody w panelu („Połącz urządzenie”).'),
-          h('li', null, 'Uczniowie skanują QR z projektora albo wchodzą na adres dla uczniów i wpisują PIN.')),
+          h('li', null, 'Uczestnicy skanują QR z projektora albo wchodzą na adres dla uczestników i wpisują PIN.')),
         h('div', { class: 'dev-grid' },
           copyRow('Projektor', screenUrl, { open: true }),
           copyRow('Tablet gracza', seatUrl, { open: true }),
-          copyRow('Uczniowie (z PIN-em)', joinUrl))));
+          copyRow('Uczestnicy (z PIN-em)', joinUrl))));
     }
 
     // Historia rund

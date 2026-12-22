@@ -15,7 +15,7 @@
 ## Panel prowadzącego: lobby
 Lobby ma trzy ponumerowane kroki:
 1. **Połącz urządzenie**: wpisz kod z projektora, potem kod z tabletu („Połącz”). Zielona kropka = połączone.
-2. **Uczniowie dołączają**: kod QR i PIN są na projektorze. Gdy wszyscy są, kliknij „Zablokuj dołączanie”. Uczeń bez telefonu: „+ Uczeń bez telefonu” (może zagrać w fotelu po wyborze ręcznym).
+2. **Uczniowie dołączają**: kod QR i PIN są na projektorze. Gdy wszyscy są, kliknij „Zablokuj dołączanie”. Uczeń bez telefonu: „Dodaj osobę bez telefonu” (może zagrać w fotelu po wyborze ręcznym).
 3. **Start**: widać aktualny **zestaw pytań** i przycisk **„Zmień zestaw”**. Potem „Start eliminacji” albo „Wybierz gracza ręcznie”. „Zasady na projektorze” pokazuje planszę z zasadami.
 
 ## Eliminacje

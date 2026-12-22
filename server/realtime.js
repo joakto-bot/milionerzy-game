@@ -29,7 +29,7 @@ const MESSAGES = {
   RATE_LIMIT: 'Za dużo prób dołączenia. Odczekaj minutę.',
   RATE_LIMIT_NEW: 'Za dużo nowych uczestników z tej sieci. Odczekaj chwilę.',
   RATE_LIMIT_PAIR: 'Za dużo nowych kodów parowania. Odczekaj minutę.',
-  BUSY: 'Serwer jest zajęty – spróbuj za chwilę.',
+  BUSY: 'Serwer jest zajęty. Spróbuj za chwilę.',
   ALREADY_JOINED: 'To urządzenie już dołączyło do gry.',
   NOT_JOINED: 'Najpierw dołącz do gry.',
   NOT_ALLOWED: 'Ta akcja nie jest dostępna dla tego urządzenia.',
@@ -436,7 +436,7 @@ module.exports = function attachRealtime(io, ctx) {
   });
   games.events.on('hostToken', (entry) => {
     for (const s of socketsIn(entry.id)) {
-      if (s.data.b && s.data.b.role === 'host') kickSocket(s, 'Link prowadzącego został zmieniony – użyj nowego.');
+      if (s.data.b && s.data.b.role === 'host') kickSocket(s, 'Link prowadzącego został zmieniony. Użyj nowego.');
     }
   });
 

@@ -75,7 +75,7 @@
       case 'BAD_PIN': return 'Nie ma trwającej gry o tym PIN-ie. Sprawdź PIN na ekranie.';
       case 'LOCKED': return 'Dołączanie jest teraz zablokowane przez prowadzącego.';
       case 'RATE_LIMIT': return (ack.message || 'Za dużo prób dołączenia.') + ' Spróbuj ponownie za chwilę.';
-      case 'FULL': return 'Gra jest już pełna – nie ma miejsca dla kolejnych uczestników.';
+      case 'FULL': return 'Gra jest już pełna. Nie ma miejsca dla kolejnych uczestników.';
       case 'BAD_NAME': return ack.message || 'Wybierz inne imię.';
       case 'ALREADY_JOINED': return 'Ten telefon już jest w grze. Odśwież stronę, żeby do niej wrócić.';
       case 'BAD_TOKEN': return ack.message || 'Nie udało się wrócić do gry. Dołącz ponownie.';
@@ -150,7 +150,7 @@
       // Gra zakończona albo token nieważny – zapominamy wznowienie.
       if (code === 'BAD_PIN' && !joinManual) {
         conn.forgetToken();
-        joinErr = 'Ta gra już się zakończyła. Jeśli trwa nowa – wpisz jej PIN.';
+        joinErr = 'Ta gra już się zakończyła. Jeśli trwa nowa, wpisz jej PIN.';
       } else {
         joinErr = joinErrText(ack);
       }
@@ -173,7 +173,7 @@
     e.preventDefault();
     const pin = pinIn.value.replace(/\D/g, '');
     const name = nameIn.value.trim().replace(/\s+/g, ' ');
-    if (pin.length !== 6) { joinErr = 'PIN ma 6 cyfr – przepisz go z ekranu.'; renderJoin(); pinIn.focus(); return; }
+    if (pin.length !== 6) { joinErr = 'PIN ma 6 cyfr. Przepisz go z ekranu.'; renderJoin(); pinIn.focus(); return; }
     if (!name) { joinErr = 'Wpisz swoje imię.'; renderJoin(); nameIn.focus(); return; }
     joinPin = pin;
     joinName = name.slice(0, 20);
@@ -237,7 +237,7 @@
       if (me.isHotSeat) return renderWinner('INTRO_PLAYER');
       return renderBig(ph, {
         ico: 'seat', kicker: 'Na gorącym fotelu', title: r ? r.player.name : '',
-        text: 'Trzymaj kciuki! Typuj odpowiedzi, zanim gracz wybierze – zbierasz punkty w rankingu typerów.',
+        text: 'Trzymaj kciuki! Typuj odpowiedzi, zanim gracz wybierze. Zbierasz punkty w rankingu typerów.',
         sub: 'Patrz na ekran',
       });
     }
@@ -252,7 +252,7 @@
         return renderBig(ph, {
           ico: 'q', kicker: 'Pytanie ' + r.level + ' z ' + st.game.ladder.length,
           title: step ? 'za ' + money(step.amount) : '',
-          text: 'Gra: ' + r.player.name, sub: 'Patrz na ekran – pytanie za chwilę.', tips: true,
+          text: 'Gra: ' + r.player.name, sub: 'Patrz na ekran. Pytanie za chwilę.', tips: true,
         });
       }
       return renderQuestion();
@@ -267,7 +267,7 @@
     const off = !isUp();
     show(el, weak || (off && (everOnline || status === 'offline')));
     el.classList.toggle('p-conn--weak', weak);
-    setText(el, weak ? 'Słabe połączenie…' : status === 'offline' || everOnline ? 'Brak połączenia – łączę ponownie…' : 'Łączę z serwerem…');
+    setText(el, weak ? 'Słabe połączenie…' : status === 'offline' || everOnline ? 'Brak połączenia. Łączę ponownie…' : 'Łączę z serwerem…');
   }
   // Przeglądarka wróciła do sieci, a gniazdo przetrwało – nie czekamy na kolejny ping
   window.addEventListener('online', () => {
@@ -285,9 +285,9 @@
   const HINTS = [
     'Eliminacje: dotykaj odpowiedzi po kolei i wyślij. Wygrywa najszybszy z dobrą kolejnością.',
     'Zwycięzca eliminacji siada na gorącym fotelu i gra na tablecie o najwyższą nagrodę z drabinki.',
-    'Typuj odpowiedź, zanim gracz zaznaczy swoją – za trafienie dostajesz punkty, a najlepsi typerzy trafią na ekran.',
+    'Typuj odpowiedź, zanim gracz zaznaczy swoją. Za trafienie dostajesz punkty, a najlepsi typerzy trafią na ekran.',
     'Przy kole „Pytanie do publiczności” Twój głos naprawdę pomaga graczowi.',
-    'Gracz może do Ciebie „zadzwonić” – wtedy telefon zawibruje i pokaże pytanie.',
+    'Gracz może do Ciebie „zadzwonić”. Wtedy telefon zawibruje i pokaże pytanie.',
     'Nie zamykaj tej strony. Gdy stracisz zasięg, wrócisz do gry sam.',
   ];
   let hintIdx = 0;
@@ -328,8 +328,8 @@
     const locked = !!sent || watching || expired || ui.fffSending;
 
     setText($('fff-text'), f.text);
-    setText($('fff-instr'), watching ? 'Tym razem oglądasz – już grałeś na fotelu.' :
-      sent ? 'Wysłano – czekaj na wyniki' :
+    setText($('fff-instr'), watching ? 'Twoja kolej już była. Teraz oglądasz.' :
+      sent ? 'Wysłano. Czekaj na wyniki' :
       expired ? 'Czas minął' :
       isOrder ? 'Dotykaj odpowiedzi w dobrej kolejności' : 'Wybierz jedną odpowiedź');
     $('fff-instr').classList.toggle('is-sent', !!sent && !watching);
@@ -376,7 +376,7 @@
     let msg = '';
     if (ui.fffErr) msg = ui.fffErr;
     else if (sent) msg = 'Odpowiedziało: ' + f.answeredCount + ' z ' + f.eligibleCount;
-    else if (!watching && !expired && isOrder) msg = ui.picks.length < 4 ? 'Wybrano ' + ui.picks.length + ' z 4' : 'Gotowe – wyślij!';
+    else if (!watching && !expired && isOrder) msg = ui.picks.length < 4 ? 'Wybrano ' + ui.picks.length + ' z 4' : 'Gotowe, wyślij';
     else if (watching) msg = 'Odpowiedziało: ' + f.answeredCount + ' z ' + f.eligibleCount;
     setText(stEl, msg);
     stEl.className = 'p-status' + (ui.fffErr ? ' is-err' : sent ? ' is-ok' : '');
@@ -449,7 +449,7 @@
     const vd = $('res-verdict');
     let verdict;
     let ico;
-    if (me.played && !mine) { verdict = 'Oglądałeś'; ico = '•'; vd.className = 'p-verdict'; }
+    if (me.played && !mine) { verdict = 'Bez udziału'; ico = '•'; vd.className = 'p-verdict'; }
     else if (!mine) { verdict = 'Brak odpowiedzi'; ico = '–'; vd.className = 'p-verdict'; }
     else if (mine.ok) { verdict = 'Dobrze!'; ico = '✓'; vd.className = 'p-verdict is-ok'; }
     else { verdict = 'Niestety źle'; ico = '✗'; vd.className = 'p-verdict is-bad'; }
@@ -460,11 +460,11 @@
     meEl.textContent = '';
     if (mine && mine.ok) {
       const place = okList.indexOf(mine) + 1;
-      meEl.append('Twój czas: ', bold(secs(mine.timeMs)), ' · miejsce: ', bold(place + '.'));
+      meEl.append('Twój czas: ', bold(secs(mine.timeMs)), ', miejsce: ', bold(place + '.'));
     } else if (mine) {
       meEl.append('Twój czas: ', bold(secs(mine.timeMs)));
     } else if (!me.played) {
-      meEl.textContent = 'Nie wysłałeś odpowiedzi na czas.';
+      meEl.textContent = 'Odpowiedź nie dotarła na czas.';
     }
 
     // Poprawna odpowiedź
@@ -488,7 +488,7 @@
     if (!list.length) top.append(li('', 'Nikt nie odpowiedział poprawnie.'));
     const winner = f && f.winnerId ? results.find((x) => x.playerId === f.winnerId) : null;
     const inTie = f && f.tie && (f.tieCandidates || []).includes(me.id);
-    setText($('res-note'), inTie ? 'Remis – jesteś wśród remisujących! Patrz na ekran: losowanie.' :
+    setText($('res-note'), inTie ? 'Remis. Jesteś wśród remisujących! Patrz na ekran: losowanie.' :
       f && f.tie ? 'Remis! Zwycięzcę wylosuje prowadzący.' :
       winner ? 'Na gorący fotel siada: ' + winner.name : 'Prowadzący zdecyduje, co dalej.');
     fit($('v-fffres'));
@@ -546,8 +546,8 @@
     renderBig(phase, {
       ico: 'trophy', win: true,
       kicker: fromFff ? 'Gratulacje, ' + S.me.name + '!' : S.me.name + ', to Twoja kolej!',
-      title: fromFff ? 'Wygrałeś eliminacje!' : 'Siadasz na gorącym fotelu!',
-      text: fromFff ? 'Podejdź do tabletu – siadasz na gorącym fotelu.' : 'Podejdź do tabletu – grasz o najwyższą nagrodę.',
+      title: fromFff ? 'Wygrywasz eliminacje!' : 'Siadasz na gorącym fotelu!',
+      text: fromFff ? 'Podejdź do tabletu. Siadasz na gorącym fotelu.' : 'Podejdź do tabletu. Grasz o najwyższą nagrodę.',
       sub: 'Na tablecie zaznaczasz odpowiedzi i prosisz o koła ratunkowe.',
     });
   }
@@ -560,7 +560,7 @@
     else if (S.revealing) sub = 'Odkrywamy odpowiedź…';
     const step = S.game.ladder[r.level - 1];
     renderBig(S.phase, {
-      ico: 'tablet', kicker: 'Pytanie ' + r.level + (step ? ' · za ' + money(step.amount) : ''),
+      ico: 'tablet', kicker: 'Pytanie ' + r.level + (step ? ', za ' + money(step.amount) : ''),
       title: 'Grasz na tablecie',
       text: 'Patrz na tablet i na ekran. Telefon możesz odłożyć.',
       sub,
@@ -573,15 +573,15 @@
     const t = S && S.me && S.me.tip;
     if (!t || (!t.points && !t.hits)) return '';
     let out = 'Typowanie: ' + t.points + ' pkt';
-    if (t.rank) out += ' · jesteś ' + t.rank + '. z ' + t.of;
-    if (t.streak > 1) out += ' · seria ' + t.streak;
+    if (t.rank) out += ', jesteś ' + t.rank + '. z ' + t.of;
+    if (t.streak > 1) out += ', seria ' + t.streak;
     return out;
   }
   function tipErrText(ack) {
     switch (ack && ack.error) {
-      case 'NOT_ACTIVE': return 'Typowanie jest już zamknięte – gracz wybrał odpowiedź.';
+      case 'NOT_ACTIVE': return 'Typowanie jest już zamknięte. Gracz wybrał odpowiedź.';
       case 'NOT_ALLOWED': return ack.message || 'Nie możesz typować.';
-      case 'INVALID': return 'Ta odpowiedź odpadła w 50:50 – wybierz inną.';
+      case 'INVALID': return 'Ta odpowiedź odpadła w 50:50. Wybierz inną.';
       default: return errText(ack, 'Nie udało się wysłać typu.');
     }
   }
@@ -613,7 +613,7 @@
     if (r.phone && r.phone.status === 'ringing') bt = phoneBanner(r);
     else if (S.revealing) { bt = 'Odkrywamy odpowiedź…'; reveal = true; }
     else if (result && result.ok === true) bt = 'Dobra odpowiedź!';
-    else if (result && result.ok === false) bt = 'Zła odpowiedź – poprawna: ' + result.correct;
+    else if (result && result.ok === false) bt = 'Zła odpowiedź, poprawna: ' + result.correct;
     else if (q.locked) bt = 'Ostateczna odpowiedź: ' + q.selected;
     setText(banner, bt);
     banner.classList.toggle('is-reveal', reveal);
@@ -653,15 +653,15 @@
     const main = $('q-tip-main');
     let mt = '';
     let mc = 'p-tip-main';
-    const counter = tips.eligible ? ' · typuje ' + tips.count + ' z ' + tips.eligible : '';
+    const counter = tips.eligible ? ', typuje ' + tips.count + ' z ' + tips.eligible : '';
     if (result && result.correct && tips.myTip) {
-      if (tips.myTip === result.correct) { mt = 'Trafiłeś! +' + TIP_POINTS * r.level + ' pkt'; mc += ' is-hit'; }
-      else { mt = 'Pudło – typowałeś ' + tips.myTip; mc += ' is-miss'; }
-    } else if (result) mt = 'Nie typowałeś tego pytania';
+      if (tips.myTip === result.correct) { mt = 'Trafione! +' + TIP_POINTS * r.level + ' pkt'; mc += ' is-hit'; }
+      else { mt = 'Pudło. Twój typ: ' + tips.myTip; mc += ' is-miss'; }
+    } else if (result) mt = 'Bez typu na to pytanie';
     else if (ui.tipErr) { mt = ui.tipErr; mc += ' is-err'; }
-    else if (canTip) mt = myTip ? 'Twój typ: ' + myTip + ' – możesz zmienić, dopóki gracz nie zaznaczy' + counter : 'Typuj! Dotknij odpowiedź – trafienie to ' + TIP_POINTS * r.level + ' pkt' + counter;
+    else if (canTip) mt = myTip ? 'Twój typ: ' + myTip + '. Możesz zmienić, dopóki gracz nie zaznaczy' + counter : 'Typuj! Dotknij odpowiedź. Trafienie to ' + TIP_POINTS * r.level + ' pkt' + counter;
     else if (q.shownCount < 4 && !q.selected) mt = 'Typowanie ruszy, gdy zobaczysz wszystkie odpowiedzi';
-    else mt = myTip ? 'Twój typ: ' + myTip + ' – czekamy na wynik' : 'Typowanie zamknięte – gracz wybrał odpowiedź';
+    else mt = myTip ? 'Twój typ: ' + myTip + '. Czekamy na wynik' : 'Typowanie zamknięte. Gracz wybrał odpowiedź';
     setText(main, mt);
     if (main.className !== mc) main.className = mc;
     setText($('q-tips'), tipStatText());
@@ -670,7 +670,7 @@
 
   function phoneBanner(r) {
     const base = r.phone.friend ? r.player.name + ' dzwoni do: ' + r.phone.friend.name : r.player.name + ' dzwoni do przyjaciela';
-    return base + ' · ' + M.fmt.secondsLeft(r.phone.deadline) + ' s';
+    return base + ', ' + M.fmt.secondsLeft(r.phone.deadline) + ' s';
   }
 
   function drawChart(el, percent, mine, removed) {
@@ -808,7 +808,7 @@
     setText(sendBtn, ui.phoneSending ? 'Wysyłanie…' : ui.phoneErr ? 'Wyślij ponownie' : 'Wyślij podpowiedź');
     const stEl = $('phone-status');
     let msg = '';
-    if (answered && sentAns) msg = 'Wysłano: ' + sentAns.letter + ' · pewność ' + sentAns.confidence + '%. ' + r.player.name + ' już to widzi.';
+    if (answered && sentAns) msg = 'Wysłano: ' + sentAns.letter + ', pewność ' + sentAns.confidence + '%. ' + r.player.name + ' już to widzi.';
     else if (ui.phoneErr) msg = ui.phoneErr;
     else if (!ui.phonePick) msg = 'Wybierz odpowiedź i ustaw pewność.';
     setText(stEl, msg);
@@ -869,7 +869,7 @@
     let tc = 'p-tip-main';
     if (tips && tips.myTip && r.result && r.result.correct) {
       if (tips.myTip === r.result.correct) { tt = 'Twój typ trafiony! +' + TIP_POINTS * r.level + ' pkt'; tc += ' is-hit'; }
-      else { tt = 'Twój typ: ' + tips.myTip + ' – pudło'; tc += ' is-miss'; }
+      else { tt = 'Twój typ: ' + tips.myTip + ', pudło'; tc += ' is-miss'; }
     }
     setText(ft, tt);
     ft.className = tc;
@@ -883,13 +883,13 @@
     setText($('end-pts'), String(t.points));
     setText($('end-rank'), t.rank ? t.rank + '. miejsce z ' + t.of + ' typerów' : '');
     show($('end-rank'), !!t.rank);
-    setText($('end-tips'), t.hits ? 'Trafienia: ' + t.hits + ' · najlepsza seria: ' + t.bestStreak : 'Tym razem bez trafień – następnym razem typuj odważnie!');
+    setText($('end-tips'), t.hits ? 'Trafienia: ' + t.hits + ', najlepsza seria: ' + t.bestStreak : 'Tym razem bez trafień. Następnym razem typuj odważnie!');
     const ol = $('end-hist');
     ol.textContent = '';
     const hist = S.history || [];
     const why = { walkAway: 'rezygnacja', win: 'cała drabinka!' };
     hist.forEach((h, i) => {
-      ol.append(li((i + 1) + '.', h.name + (why[h.reason] ? ' – ' + why[h.reason] : ''), money(h.amount)));
+      ol.append(li((i + 1) + '.', h.name + (why[h.reason] ? ', ' + why[h.reason] : ''), money(h.amount)));
     });
     if (!hist.length) ol.append(li('', 'Nikt jeszcze nie zagrał na fotelu.'));
   }

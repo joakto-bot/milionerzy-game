@@ -203,7 +203,7 @@ function createManager(ctx) {
   function checkCapacity(norm, rungs) {
     const cap = poolCapacity(norm.questions, rungs, []);
     if (cap.players < 1) {
-      throw codeError('SET_TOO_SMALL', `Zestaw ma za mało pytań na ${cap.missing.length === 1 ? 'szczebel' : 'szczeble'} ${cap.missing.join(', ')} tej drabinki – dodaj pytania z tego poziomu trudności.`);
+      throw codeError('SET_TOO_SMALL', `Zestaw ma za mało pytań na ${cap.missing.length === 1 ? 'szczebel' : 'szczeble'} ${cap.missing.join(', ')} tej drabinki. Dodaj pytania z tego poziomu trudności.`);
     }
   }
 

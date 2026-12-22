@@ -1,5 +1,5 @@
 {
-  "name": "Przykładowy zestaw – wiedza ogólna",
+  "name": "Przykładowy zestaw: wiedza ogólna",
   "questions": [
     { "level": 1, "text": "Ile nóg ma pająk?", "answers": { "A": "6", "B": "8", "C": "10", "D": "4" }, "correct": "B", "fiftyRemove": ["C", "D"], "note": "Owady mają 6 nóg, pająki (pajęczaki) – 8." },
     { "level": 1, "text": "Jaki kolor powstaje ze zmieszania farby niebieskiej i żółtej?", "answers": { "A": "Zielony", "B": "Fioletowy", "C": "Pomarańczowy", "D": "Brązowy" }, "correct": "A", "fiftyRemove": ["B", "D"] },

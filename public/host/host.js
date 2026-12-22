@@ -9,7 +9,7 @@
   const AFTER_ROUND = ['LOBBY', 'FFF_RESULTS', 'GAME_OVER', 'WIN'];
   const LIFE_NAMES = { fifty: '50:50', audience: 'pytanie do publiczności', phone: 'telefon do przyjaciela' };
   const LIFE_ST = { available: 'dostępne', active: 'trwa', used: 'użyte', disabled: 'wyłączone' };
-  const REASONS = { wrong: 'Błędna odpowiedź – zostaje nagroda gwarantowana.', walkAway: 'Rezygnacja – zostaje bieżąca nagroda.', win: 'Wygrana główna!' };
+  const REASONS = { wrong: 'Błędna odpowiedź, zostaje nagroda gwarantowana.', walkAway: 'Rezygnacja, zostaje bieżąca nagroda.', win: 'Wygrana główna!' };
   const REASON_SHORT = { wrong: 'błąd', walkAway: 'rezygnacja', win: 'wygrana' };
 
   const $ = (id) => document.getElementById(id);
@@ -159,15 +159,15 @@
   // Czytelne komunikaty dla błędów, które serwer opisuje zbyt ogólnie albo bez kontekstu.
   const ERR_HINT = {
     BAD_NAME: 'Wybierz inne imię (1–20 znaków, z literą lub cyfrą, bez wulgaryzmów).',
-    NO_TIE: 'Nie ma już remisu – zwycięzca jest wybrany.',
-    NOT_CONNECTED: 'Ten uczeń nie jest teraz połączony – wybierz kogoś innego.',
+    NO_TIE: 'Nie ma już remisu. Zwycięzca jest wybrany.',
+    NOT_CONNECTED: 'Ta osoba nie jest teraz połączona. Wybierz kogoś innego.',
     HOT_SEAT: 'Gracza w fotelu nie można usunąć.',
     FULL: 'Gra ma już maksymalną liczbę uczestników.',
-    RATE_LIMIT: 'Za dużo prób naraz – odczekaj chwilę.',
-    REVEALING: 'Poczekaj – trwa odkrywanie odpowiedzi.',
+    RATE_LIMIT: 'Za dużo prób naraz. Odczekaj chwilę.',
+    REVEALING: 'Poczekaj. Trwa odkrywanie odpowiedzi.',
     LIFELINE_ACTIVE: 'Najpierw zakończ trwające koło ratunkowe.',
-    OFFLINE: 'Brak połączenia z serwerem – akcja nie została wysłana.',
-    TIMEOUT: 'Serwer nie odpowiada – spróbuj jeszcze raz.',
+    OFFLINE: 'Brak połączenia z serwerem. Akcja nie została wysłana.',
+    TIMEOUT: 'Serwer nie odpowiada. Spróbuj jeszcze raz.',
   };
   function errText(ack) {
     if (!ack) return 'Nie udało się wykonać akcji.';
@@ -185,9 +185,9 @@
     } else if (type === 'removeDisconnected') {
       toast(ack.removed ? 'Usunięto rozłączonych: ' + ack.removed + '.' : 'Nie było kogo usunąć.', 'ok');
     } else if (type === 'resetQuestions') {
-      toast('Zestaw od nowa – wszystkie pytania wróciły do puli.', 'ok');
+      toast('Zestaw od nowa. Wszystkie pytania wróciły do puli.', 'ok');
     } else if (type === 'addPlayer') {
-      toast('Dodano ucznia bez telefonu: ' + (data && data.name) + '.', 'ok');
+      toast('Dodano osobę bez telefonu: ' + (data && data.name) + '.', 'ok');
     } else if (type !== 'pair' && type !== 'unpair' && type !== 'lockJoin' && type !== 'rename' && type !== 'rules') {
       // stan po akcji przychodzi zaraz po ack – do tego czasu przyciski zostają zablokowane
       awaitState = true;
@@ -216,11 +216,11 @@
         return confirmDlg('Zakończyć całą grę?', 'Wszystkie urządzenia zobaczą koniec gry, a link prowadzącego przestanie działać. Tego nie da się cofnąć.', 'Zakończ grę');
       case 'unpair': {
         const nm = b.dataset.role === 'screen' ? 'projektor' : 'tablet';
-        return confirmDlg('Odłączyć ' + nm + '?', 'Urządzenie pokaże nowy kod parowania – trzeba będzie je połączyć ponownie.', 'Odłącz');
+        return confirmDlg('Odłączyć ' + nm + '?', 'Urządzenie pokaże nowy kod parowania. Trzeba będzie je połączyć ponownie.', 'Odłącz');
       }
       case 'removeDisconnected': {
         const n = disconnectedList(S).length;
-        return confirmDlg('Usunąć rozłączonych?', 'Z listy zniknie ' + n + ' ' + plural(n, 'rozłączony uczestnik', 'rozłączonych uczestników', 'rozłączonych uczestników') + '. Uczniowie bez telefonu i gracz w fotelu zostają. Kto wróci z tym samym telefonem, dołączy ponownie.', 'Usuń');
+        return confirmDlg('Usunąć rozłączonych?', 'Z listy zniknie ' + n + ' ' + plural(n, 'rozłączony uczestnik', 'rozłączonych uczestników', 'rozłączonych uczestników') + '. Osoby bez telefonu i gracz w fotelu zostają. Kto wróci z tym samym telefonem, dołączy ponownie.', 'Usuń');
       }
       case 'toLobby':
         return true;
@@ -292,7 +292,7 @@
       b.disabled = !it.available;
       b.setAttribute('data-testid', 'set-' + it.id);
       b.appendChild(el('span', 'pick-name', it.name));
-      b.appendChild(el('span', 'tag', it.questions + ' pyt. · ' + it.fff + ' elim.'));
+      b.appendChild(el('span', 'tag', it.questions + ' pyt., ' + it.fff + ' elim.'));
       if (it.reason) b.appendChild(el('span', 'tag' + (it.current ? '' : ' tag--off'), it.reason));
       b.addEventListener('click', () => modalResolve && modalResolve(it.id));
       box.appendChild(b);
@@ -312,8 +312,8 @@
     if (ui === 'changeSet') { chooseSet(); return; }
     if (ui === 'addPlayer') {
       askName('addPlayer', '', {}, {
-        title: 'Uczeń bez telefonu',
-        text: 'Imię ucznia, który nie ma telefonu. Może zagrać w fotelu (wybierz go „ręcznie”), nie bierze udziału w eliminacjach ani głosowaniu.',
+        title: 'Osoba bez telefonu',
+        text: 'Imię osoby, która nie ma telefonu. Może zagrać w fotelu (wybierz ją „ręcznie”), nie bierze udziału w eliminacjach ani głosowaniu.',
         yes: 'Dodaj', testid: 'add-name-input',
       });
       return;
@@ -643,39 +643,39 @@
     const t = r && r.tips;
     switch (st.phase) {
       case 'LOBBY':
-        if (!poolOk(st)) return 'Pytania z tego zestawu się skończyły – zmień zestaw albo zacznij go od nowa.';
-        if (!(st.players || []).length) return 'Pokaż QR lub PIN i poczekaj, aż uczniowie dołączą.';
+        if (!poolOk(st)) return 'Pytania z tego zestawu się skończyły. Zmień zestaw albo zacznij go od nowa.';
+        if (!(st.players || []).length) return 'Pokaż QR lub PIN i poczekaj, aż uczestnicy dołączą.';
         return st.history.length ? 'Pogratuluj poprzedniemu graczowi i zaproś salę do kolejnych eliminacji.' : 'Gdy wszyscy dołączą, zablokuj dołączanie i wyjaśnij zasady (możesz je pokazać na projektorze).';
       case 'FFF_QUESTION': return 'Przeczytaj pytanie eliminacyjne i odliczaj na głos ostatnie sekundy.';
       case 'FFF_RESULTS':
-        if (st.fff && st.fff.tie) return 'Remis! Kliknij „Losuj spośród remisujących” – projektor pokaże losowanie.';
+        if (st.fff && st.fff.tie) return 'Remis! Kliknij „Losuj spośród remisujących”. Projektor pokaże losowanie.';
         return 'Poczekaj, aż projektor pokaże wyniki, i ogłoś zwycięzcę.';
       case 'INTRO_PLAYER': return 'Przedstaw gracza i zapytaj, skąd jest i czym się interesuje. Przypomnij koła ratunkowe.';
       case 'Q_READY':
-        return (step && step.safe ? 'To pytanie gwarantowane – po nim ' + money(step.amount) + ' zostaje na pewno. ' : '') + 'Przeczytaj pytanie na głos, zanim je pokażesz.';
+        return (step && step.safe ? 'To pytanie gwarantowane. Po nim ' + money(step.amount) + ' zostaje na pewno. ' : '') + 'Przeczytaj pytanie na głos, zanim je pokażesz.';
       case 'Q_SHOWN': return 'Przeczytaj pytanie, potem pokazuj odpowiedzi po kolei.';
       case 'Q_ANSWERS':
-        if (q.shownCount < 4) return 'Czytaj odpowiedzi jedna po drugiej – każdą pokaż, gdy ją wymawiasz.';
-        if (r.audience && r.audience.status === 'voting') return 'Publiczność głosuje – skomentuj, ilu już zagłosowało.';
-        if (r.phone && r.phone.status === 'ringing') return 'Gracz rozmawia z przyjacielem – pilnuj czasu.';
-        if (q.proposal) return 'Gracz wskazał ' + q.proposal + ' na tablecie – dopytaj i zaakceptuj albo zaznacz sam.';
-        return 'Czekamy na odpowiedź gracza – zaznacz A–D (klawisze 1–4).' + (t && t.count ? ' Sala typuje: ' + t.count + ' z ' + t.eligible + '.' : '');
+        if (q.shownCount < 4) return 'Czytaj odpowiedzi jedna po drugiej. Każdą pokaż, gdy ją wymawiasz.';
+        if (r.audience && r.audience.status === 'voting') return 'Publiczność głosuje. Skomentuj, ilu już zagłosowało.';
+        if (r.phone && r.phone.status === 'ringing') return 'Gracz rozmawia z przyjacielem. Pilnuj czasu.';
+        if (q.proposal) return 'Gracz wskazał ' + q.proposal + ' na tablecie. Dopytaj i zaakceptuj albo zaznacz sam.';
+        return 'Czekamy na odpowiedź gracza. Zaznacz A–D (klawisze 1–4).' + (t && t.count ? ' Sala typuje: ' + t.count + ' z ' + t.eligible + '.' : '');
       case 'Q_SELECTED':
-        if (lifeBusy(r)) return 'Koło ratunkowe trwa – poczekaj na wynik.';
+        if (lifeBusy(r)) return 'Koło ratunkowe trwa. Poczekaj na wynik.';
         return 'Zapytaj: „Czy to Twoja ostateczna odpowiedź?” Po błędzie zostaje ' + money(r.winnings.ifWrong) + '.';
       case 'Q_LOCKED': {
         if (st.revealing) return 'Cisza na sali… zaraz wynik.';
         const top = tipTop(t);
-        return 'Ostateczna odpowiedź! Zbuduj napięcie' + (top ? ' – sala stawiała na ' + top.l + ' (' + top.v + '%)' : '') + ', potem ODKRYJ.';
+        return 'Ostateczna odpowiedź! Zbuduj napięcie' + (top ? '. Sala stawiała na ' + top.l + ' (' + top.v + '%)' : '') + ', potem kliknij Odkryj.';
       }
       case 'Q_REVEAL': {
         const ok = r.result && r.result.ok;
         const note = r.result && r.result.note ? 'Przeczytaj ciekawostkę. ' : '';
-        if (!ok) return note + 'Pociesz gracza – zabiera ' + money(r.winnings.ifWrong) + '. Poproś o brawa.';
+        if (!ok) return note + 'Pociesz gracza. Zabiera ' + money(r.winnings.ifWrong) + '. Poproś o brawa.';
         return note + (r.level >= ladder.length ? 'Cała drabinka! Poproś salę o owacje.' : 'Pogratuluj! Teraz gra o ' + money(ladder[r.level].amount) + '.');
       }
       case 'GAME_OVER': case 'WIN':
-        if (!poolOk(st)) return 'Podziękuj graczowi. Pytania z tego zestawu się skończyły – zmień zestaw albo zacznij go od nowa.';
+        if (!poolOk(st)) return 'Podziękuj graczowi. Pytania z tego zestawu się skończyły. Zmień zestaw albo zacznij go od nowa.';
         return 'Podziękuj graczowi i poproś o brawa. Potem nowe eliminacje albo wybór gracza.';
       default: return '';
     }
@@ -748,8 +748,8 @@
       li.appendChild(el('span', 'p-name', p.name));
       // najwyżej jeden znacznik, żeby wiersz się mieścił
       if (p.id === hot && st.round && ['INTRO_PLAYER', ...Q_PHASES].includes(st.phase)) li.appendChild(el('span', 'tag tag--gold', 'w fotelu'));
-      else if (p.noDevice) li.appendChild(el('span', 'tag tag--nodev', p.played ? 'grał · bez tel.' : 'bez tel.'));
-      else if (p.played) li.appendChild(el('span', 'tag' + (p.connected ? '' : ' tag--off'), p.connected ? 'już grał' : 'grał · rozł.'));
+      else if (p.noDevice) li.appendChild(el('span', 'tag tag--nodev', p.played ? 'grał, bez tel.' : 'bez tel.'));
+      else if (p.played) li.appendChild(el('span', 'tag' + (p.connected ? '' : ' tag--off'), p.connected ? 'już grał' : 'grał, rozł.'));
       else if (!p.connected) li.appendChild(el('span', 'tag tag--off', 'rozłączony'));
       const rn = el('button', 'btn btn--ghost btn--sm', 'Imię');
       rn.type = 'button';
@@ -780,7 +780,7 @@
     lb.forEach((x) => {
       const li = el('li');
       li.appendChild(el('span', 'lb-name', x.name));
-      li.appendChild(el('span', 'lb-meta', x.hits + ' traf.' + (x.bestStreak > 1 ? ' · seria ' + x.bestStreak : '')));
+      li.appendChild(el('span', 'lb-meta', x.hits + ' traf.' + (x.bestStreak > 1 ? ', seria ' + x.bestStreak : '')));
       li.appendChild(el('b', 'lb-pts', x.points + ' pkt'));
       ol.appendChild(li);
     });
@@ -792,11 +792,11 @@
     if (g.qr) { if (qr.getAttribute('src') !== g.qr) qr.src = g.qr; show(qr, true); } else show(qr, false);
     $('join-pin').textContent = g.pin;
     $('join-url').textContent = (g.joinUrl || '').replace(/^https?:\/\//, '');
-    $('join-locked-info').textContent = g.joinLocked ? 'Dołączanie zablokowane – nowi uczestnicy nie wejdą (powracający tak).' : 'Pokaż QR lub PIN, gdyby projektor nie działał.';
+    $('join-locked-info').textContent = g.joinLocked ? 'Dołączanie zablokowane. Nowi uczestnicy nie wejdą (powracający tak).' : 'Pokaż QR lub PIN, gdyby projektor nie działał.';
     const n = eligible(st);
     $('lobby-eligible').textContent = n > 0
       ? 'Do eliminacji: ' + n + ' ' + plural(n, 'osoba', 'osoby', 'osób') + ' (połączeni, jeszcze nie grali).'
-      : (st.players || []).length ? 'Nikt nie może wziąć udziału w eliminacjach – wybierz gracza ręcznie.' : 'Czekamy na uczestników.';
+      : (st.players || []).length ? 'Nikt nie może wziąć udziału w eliminacjach. Wybierz gracza ręcznie.' : 'Czekamy na uczestników.';
     renderLeaderboard($('lobby-lb'), $('lobby-lb-list'), st);
     show($('lobby-hist'), st.history.length > 0);
     renderHist($('lobby-hist-list'), st.history);
@@ -810,7 +810,7 @@
       const noQ = p.playersLeft < 1;
       const noF = p.fffLeft < 1;
       box.querySelector('.pool-text').textContent = noQ ? '' : 'Pytań starczy jeszcze dla ' + p.playersLeft + (p.playersLeft >= 99 ? '+' : '') + ' '
-        + plural(p.playersLeft, 'gracza', 'graczy', 'graczy') + ' · eliminacyjnych zostało: ' + p.fffLeft + ' z ' + p.fffTotal + '.';
+        + plural(p.playersLeft, 'gracza', 'graczy', 'graczy') + ', eliminacyjnych zostało: ' + p.fffLeft + ' z ' + p.fffTotal + '.';
       box.classList.toggle('is-low', !noQ && p.playersLeft === 1);
       show(box.querySelector('.pool-warn'), noQ || noF);
       let msg = '';
@@ -843,7 +843,7 @@
   function renderFff(st) {
     const f = st.fff;
     if (!f) return;
-    $('fff-type').textContent = f.type === 'order' ? 'Eliminacje · ułóż w kolejności' : 'Eliminacje · jedna poprawna odpowiedź';
+    $('fff-type').textContent = f.type === 'order' ? 'Eliminacje: ułóż w kolejności' : 'Eliminacje: jedna poprawna odpowiedź';
     $('fff-text').textContent = f.text;
     const ol = $('fff-answers');
     clear(ol);
@@ -898,8 +898,8 @@
     const cname = chosen ? ((res.find((x) => x.playerId === chosen) || playerById(chosen) || {}).name || '') : '';
     $('confirm-winner').textContent = chosen ? 'Zatwierdź: ' + cname : 'Zatwierdź zwycięzcę';
     $('fff-res-hint').textContent = !top.length
-      ? 'Nikt nie odpowiedział poprawnie – zadaj kolejne pytanie eliminacyjne albo wybierz gracza.'
-      : f.tie ? 'Czasy różnią się o mniej niż 0,1 s – wylosuj zwycięzcę spośród remisujących albo kliknij wiersz.' : 'Kliknij wiersz, żeby wybrać innego gracza.';
+      ? 'Nikt nie odpowiedział poprawnie. Zadaj kolejne pytanie eliminacyjne albo wybierz gracza.'
+      : f.tie ? 'Czasy różnią się o mniej niż 0,1 s. Wylosuj zwycięzcę spośród remisujących albo kliknij wiersz.' : 'Kliknij wiersz, żeby wybrać innego gracza.';
     show(visibleBtnIn('fff-res', 'drawTie'), !!f.tie);
   }
 
@@ -935,11 +935,11 @@
     const q = r.question;
     const ladder = st.game.ladder;
     const step = ladder[r.level - 1] || { amount: 0 };
-    $('q-level').textContent = 'Pytanie ' + r.level + ' / ' + ladder.length + ' · za ' + money(step.amount) + (step.safe ? ' ★ gwarantowane' : '');
+    $('q-level').textContent = 'Pytanie ' + r.level + ' / ' + ladder.length + ', za ' + money(step.amount) + (step.safe ? ' ★ gwarantowane' : '');
     let onscr = '';
     const ph = st.phase;
     if (!q) onscr = 'Brak pytania';
-    else if (ph === 'Q_READY') onscr = 'Na ekranach: jeszcze nic – przeczytaj w spokoju';
+    else if (ph === 'Q_READY') onscr = 'Na ekranach: jeszcze nic. Przeczytaj w spokoju';
     else if (ph === 'Q_SHOWN') onscr = 'Na ekranach: samo pytanie';
     else if (q.shownCount < 4) onscr = 'Na ekranach: pytanie i ' + q.shownCount + ' z 4 odpowiedzi';
     else onscr = 'Na ekranach: pytanie i wszystkie odpowiedzi';
@@ -969,7 +969,7 @@
         else if (q.locked && q.selected === l) { cls += ' lz--locked'; tag = 'ostateczna'; }
         else if (q.selected === l) { cls += ' lz--selected'; tag = 'zaznaczona'; }
         else if (q.proposal === l) { cls += ' lz--proposal'; }
-        if (q.proposal === l && !revealed && !removed) tag = tag ? tag + ' · propozycja gracza' : 'propozycja gracza';
+        if (q.proposal === l && !revealed && !removed) tag = tag ? tag + ', propozycja gracza' : 'propozycja gracza';
         if (!removed && idx >= q.shownCount && !revealed) { cls += ' q-ans--unshown'; tag = tag || 'jeszcze nie pokazana'; }
       }
       box.className = cls;
@@ -982,13 +982,13 @@
     const sec = $('q-secret');
     const stxt = $('q-secret-text');
     sec.className = 'q-secret';
-    if (st.revealing) { sec.classList.add('is-revealing'); stxt.textContent = 'Odkrywanie – serwer sprawdza odpowiedź'; }
+    if (st.revealing) { sec.classList.add('is-revealing'); stxt.textContent = 'Odkrywanie: serwer sprawdza odpowiedź'; }
     else if (revealed) {
       const ok = res.ok === true;
       sec.classList.add(ok ? 'is-ok' : 'is-bad');
       const ctext = q && res.correct ? Milion.answerLabel(q, res.correct) : '';
-      stxt.textContent = (ok ? '✓ DOBRZE – ' : '✗ ŹLE – poprawna ') + ctext + (ok ? '' : ' · gracz zabiera ' + money(r.winnings.ifWrong));
-    } else stxt.textContent = 'Poprawna odpowiedź ukryta – serwer sprawdzi po ODKRYJ';
+      stxt.textContent = (ok ? 'Dobrze: ' : 'Źle, poprawna: ') + ctext + (ok ? '' : ', gracz zabiera ' + money(r.winnings.ifWrong));
+    } else stxt.textContent = 'Poprawna odpowiedź jest ukryta. Pokaże ją „Odkryj”.';
     const note = $('q-note');
     show(note, !!(revealed && res.note));
     if (revealed && res.note) { clear(note); note.appendChild(el('b', 'gold', 'Ciekawostka: ')); note.appendChild(document.createTextNode(res.note)); }
@@ -1104,7 +1104,7 @@
     if (sel.dataset.key !== key) {
       const prev = sel.value;
       clear(sel);
-      const o0 = el('option', null, opts.length ? '— wybierz ucznia —' : '— brak połączonych —');
+      const o0 = el('option', null, opts.length ? 'Wybierz osobę' : 'Brak połączonych');
       o0.value = '';
       sel.appendChild(o0);
       for (const p of opts) { const o = el('option', null, p.name); o.value = p.id; sel.appendChild(o); }
@@ -1135,9 +1135,9 @@
       } else if (ph.answer && ph.answer.letter) {
         info.appendChild(el('span', null, who + ': '));
         info.appendChild(el('b', 'gold', ph.answer.letter));
-        info.appendChild(el('span', 'muted', ' · pewność ' + (ph.answer.confidence != null ? ph.answer.confidence : '?') + '%'));
+        info.appendChild(el('span', 'muted', ', pewność ' + (ph.answer.confidence != null ? ph.answer.confidence : '?') + '%'));
       } else {
-        info.appendChild(el('span', 'muted', 'Koniec rozmowy (' + who + ')' + (ph.friend ? ' – bez odpowiedzi' : '')));
+        info.appendChild(el('span', 'muted', 'Koniec rozmowy (' + who + ')' + (ph.friend ? ', bez odpowiedzi' : '')));
       }
     } else if (!phAvail) {
       info.appendChild(el('span', 'muted', 'Koło wykorzystane.'));
@@ -1174,7 +1174,7 @@
     switch (st.phase) {
       case 'Q_READY': {
         const amt = money(st.game.ladder[r.level - 1].amount);
-        scr = 'Drabinka – pytanie za ' + amt + ' jeszcze ukryte';
+        scr = 'Drabinka: pytanie za ' + amt + ' jeszcze ukryte';
         seat = '„Za chwilę pytanie za ' + amt + '”';
         break;
       }
@@ -1188,7 +1188,7 @@
         break;
       case 'Q_SELECTED': scr = 'Zaznaczona odpowiedź ' + q.selected + ' (pomarańcz)'; seat = scr; break;
       case 'Q_LOCKED':
-        scr = st.revealing ? 'Suspens – zaraz wynik' : 'Ostateczna odpowiedź ' + q.selected + ' (pulsuje)';
+        scr = st.revealing ? 'Suspens, zaraz wynik' : 'Ostateczna odpowiedź ' + q.selected + ' (pulsuje)';
         seat = scr;
         break;
       case 'Q_REVEAL':
@@ -1197,11 +1197,11 @@
         break;
       default: break;
     }
-    if (r && r.audience && r.audience.status === 'voting') scr = 'Głosowanie publiczności' + (st.game.settings.audienceLive ? ' – słupki na żywo' : ' – licznik');
-    if (r && r.phone && r.phone.status === 'ringing') scr = (r.phone.friend ? 'Telefon do: ' + r.phone.friend.name : 'Rozmowa na żywo') + ' – licznik';
+    if (r && r.audience && r.audience.status === 'voting') scr = 'Głosowanie publiczności' + (st.game.settings.audienceLive ? ', słupki na żywo' : ', licznik');
+    if (r && r.phone && r.phone.status === 'ringing') scr = (r.phone.friend ? 'Telefon do: ' + r.phone.friend.name : 'Rozmowa na żywo') + ', licznik';
     if (name && !seat) seat = 'Gracz: ' + name;
-    if (!d.screen) scr = 'niepołączony – połącz kodem';
-    if (!d.seat) seat = 'niepołączony – gracz mówi odpowiedź na głos';
+    if (!d.screen) scr = 'niepołączony, połącz kodem';
+    if (!d.seat) seat = 'niepołączony, gracz mówi odpowiedź na głos';
     return { screen: scr, seat };
   }
 
@@ -1260,12 +1260,12 @@
     $('dev-conn').querySelector('.dot').classList.toggle('is-on', on);
     $('dev-conn').querySelector('.dot').classList.toggle('is-weak', s === 'weak');
     $('conn-text').textContent = s === 'online' ? 'Online' : s === 'weak' ? 'Słabe połączenie' : s === 'offline' ? 'Offline' : 'Łączenie…';
-    $('dev-conn').title = s === 'weak' ? 'Serwer odpowiada z opóźnieniem – akcje mogą dochodzić wolniej.' : '';
+    $('dev-conn').title = s === 'weak' ? 'Serwer odpowiada z opóźnieniem. Akcje mogą dochodzić wolniej.' : '';
     show($('conn-badge'), s === 'offline' || (s === 'connecting' && S != null));
   }
 
   if (!hostToken) {
-    showFatal('Brak linku prowadzącego', 'Otwórz link prowadzącego otrzymany od organizatora (adres /host?t=…). Link działa tylko w jednej karcie przeglądarki – po zamknięciu karty otwórz go ponownie.');
+    showFatal('Brak linku prowadzącego', 'Otwórz link prowadzącego otrzymany od organizatora (adres /host?t=…). Link działa tylko w jednej karcie przeglądarki. Po zamknięciu karty otwórz go ponownie.');
     setStatus('offline');
     show($('conn-badge'), false);
     return;
