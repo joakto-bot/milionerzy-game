@@ -4,9 +4,9 @@
 const fff = require('./fff');
 const rules = require('./rules');
 
-const { LETTERS, LIFELINES, LIMITS, DEFAULT_LADDER, DEFAULT_SETTINGS, SETTING_RANGES, BOOL_SETTINGS,
+const { LETTERS, LIFELINES, LIMITS, DEFAULT_LADDER, DEFAULT_SETTINGS, SETTING_RANGES, BOOL_SETTINGS, JEZYKI,
   LADDER_MIN, LADDER_MAX, AMOUNT_MIN, AMOUNT_MAX, CURRENCY_MAX, PLAYER_NAME_MAX, MAX_PLAYERS,
-  LEVEL_MIN, LEVEL_MAX, levelForRung, winningsFor, suspenseMs } = rules;
+  LEVEL_MIN, LEVEL_MAX, PRIZE_LABEL_MAX, isMoneyUnit, levelForRung, winningsFor, suspenseMs } = rules;
 
 const Q_PHASES = ['Q_READY', 'Q_SHOWN', 'Q_ANSWERS', 'Q_SELECTED', 'Q_LOCKED', 'Q_REVEAL'];
 const ROUND_ACTIVE = ['INTRO_PLAYER', ...Q_PHASES];
@@ -24,7 +24,7 @@ const MESSAGES = {
   BAD_REQUEST: 'Niepoprawne dane.',
   UNKNOWN_ACTION: 'Nieznana akcja.',
   WRONG_PHASE: 'Ta akcja nie jest teraz dostępna.',
-  BUSY: 'Poczekaj – trwa inna czynność.',
+  BUSY: 'Poczekaj. Trwa inna czynność.',
   REVEALING: 'Trwa odkrywanie odpowiedzi.',
   GAME_ENDED: 'Gra została zakończona.',
   BAD_LETTER: 'Niepoprawna litera odpowiedzi (A–D).',
@@ -40,9 +40,9 @@ const MESSAGES = {
   NOT_ACTIVE: 'To koło ratunkowe teraz nie trwa.',
   NO_REQUEST: 'Nie ma prośby o koło ratunkowe.',
   NO_PLAYER: 'Nie ma takiego uczestnika.',
-  NO_WINNER: 'Nikt nie odpowiedział poprawnie – wybierz gracza ręcznie albo zadaj kolejne pytanie.',
+  NO_WINNER: 'Nikt nie odpowiedział poprawnie. Wybierz gracza ręcznie albo zadaj kolejne pytanie.',
   NO_TIE: 'Nie ma remisu do rozstrzygnięcia.',
-  HOT_SEAT: 'Tego gracza nie można teraz usunąć – siedzi w fotelu.',
+  HOT_SEAT: 'Tego gracza nie można teraz usunąć. Siedzi w fotelu.',
   NOT_CONNECTED: 'Ten uczestnik nie jest połączony.',
   BAD_NAME: 'Imię musi mieć od 1 do 20 znaków.',
   LOCKED: 'Dołączanie do gry jest zablokowane.',
@@ -56,6 +56,8 @@ const MESSAGES = {
   BAD_CONFIDENCE: 'Pewność musi być liczbą od 0 do 100.',
   NO_FFF: 'Zestaw nie ma pytań eliminacyjnych.',
   NO_QUESTION: 'Brak pytania.',
+  NOT_LEAD: 'Grę prowadzi ktoś inny.',
+  NOT_AUTO: 'Tę grę prowadzi prowadzący.',
 };
 
 function fail(error, message) {
@@ -68,7 +70,14 @@ const copyLadder = () => DEFAULT_LADDER.map((r) => ({ amount: r.amount, safe: r.
 
 // ---------- Konfiguracja ----------
 
-// Drabinka jak w setformat.validateGameConfig: 3–20 szczebli, kwoty całkowite 1–1e9, rosnące.
+// Tekst nagrody szczebla: jedna linia, bez znaków sterujących; pusty = brak (pokazujemy liczbę).
+function cleanLabel(v) {
+  if (typeof v !== 'string') return '';
+  return v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, PRIZE_LABEL_MAX);
+}
+
+// Drabinka jak w setformat.validateGameConfig: 3–20 szczebli, wartości całkowite 1–1e9, rosnące
+// (to kolejność nagród); opcjonalny `label` – tekst nagrody pokazywany zamiast liczby.
 function normalizeLadder(ladder) {
   if (ladder == null) return copyLadder();
   if (!Array.isArray(ladder) || ladder.length < LADDER_MIN || ladder.length > LADDER_MAX) return null;
@@ -78,7 +87,10 @@ function normalizeLadder(ladder) {
     const amount = Number(r.amount);
     if (!Number.isInteger(amount) || amount < AMOUNT_MIN || amount > AMOUNT_MAX) return null;
     if (out.length && amount <= out[out.length - 1].amount) return null;
-    out.push({ amount, safe: r.safe === true });
+    const step = { amount, safe: r.safe === true };
+    const label = cleanLabel(r.label);
+    if (label) step.label = label;
+    out.push(step);
   }
   return out;
 }
@@ -95,17 +107,30 @@ function normalizeSettings(input) {
   const d = DEFAULT_SETTINGS;
   const out = {};
   out.currency = typeof s.currency === 'string' ? s.currency.trim().slice(0, CURRENCY_MAX) : d.currency;
+  if (isMoneyUnit(out.currency)) out.currency = d.currency; // nagrody to nie pieniądze
   const ll = Array.isArray(s.lifelines) ? s.lifelines : d.lifelines;
   out.lifelines = LIFELINES.filter((x) => ll.includes(x));
   for (const [key, [min, max]] of Object.entries(SETTING_RANGES)) out[key] = num(s[key], d[key], min, max);
   for (const key of BOOL_SETTINGS) out[key] = typeof s[key] === 'boolean' ? s[key] : d[key];
+  if (out.online) out.auto = true; // online nie ma prowadzącego
+  if (typeof s.lektor !== 'boolean') out.lektor = out.auto;
+  out.jezyk = JEZYKI.includes(s.jezyk) ? s.jezyk : d.jezyk;
   return out;
 }
 
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 
-function goodAnswers(a) {
-  return isObj(a) && LETTERS.every((l) => typeof a[l] === 'string' && a[l].trim() !== '');
+// Odpowiedź = tekst albo zdjęcie (albo oba).
+function goodAnswers(a, images) {
+  const img = isObj(images) ? images : {};
+  return isObj(a) && LETTERS.every((l) => typeof a[l] === 'string' && (a[l].trim() !== '' || isImageUrl(img[l])));
+}
+const isImageUrl = (v) => typeof v === 'string' && v.length > 0 && v.length <= LIMITS.image && /^(https?:\/\/|\/(?!\/))/i.test(v);
+function answerImagesOf(images) {
+  if (!isObj(images)) return null;
+  const out = {};
+  for (const l of LETTERS) if (isImageUrl(images[l])) out[l] = images[l];
+  return Object.keys(out).length ? out : null;
 }
 
 // Kopia zestawu: tylko poprawne pytania, z nadanymi id.
@@ -121,7 +146,7 @@ function normalizeSet(data) {
   const answersOf = (a) => Object.fromEntries(LETTERS.map((l) => [l, str(a[l], LIMITS.answer)]));
   const questions = [];
   (Array.isArray(src.questions) ? src.questions : []).forEach((q, i) => {
-    if (!isObj(q) || typeof q.text !== 'string' || !q.text.trim() || !goodAnswers(q.answers) || !LETTERS.includes(q.correct)) return;
+    if (!isObj(q) || typeof q.text !== 'string' || !q.text.trim() || !goodAnswers(q.answers, q.answerImages) || !LETTERS.includes(q.correct)) return;
     let fiftyRemove = null;
     if (Array.isArray(q.fiftyRemove) && q.fiftyRemove.length === 2 && new Set(q.fiftyRemove).size === 2
       && q.fiftyRemove.every((l) => LETTERS.includes(l) && l !== q.correct)) fiftyRemove = q.fiftyRemove.slice();
@@ -130,8 +155,10 @@ function normalizeSet(data) {
       id: uid(q.id, 'q', i), level, text: str(q.text, LIMITS.question),
       answers: answersOf(q.answers),
       correct: q.correct, fiftyRemove,
+      category: typeof q.category === 'string' && q.category.trim() ? str(q.category, LIMITS.category) : null,
       note: typeof q.note === 'string' && q.note.trim() ? str(q.note, LIMITS.note) : null,
-      image: typeof q.image === 'string' && q.image ? str(q.image, LIMITS.image) : null,
+      image: isImageUrl(q.image) ? q.image : null,
+      answerImages: answerImagesOf(q.answerImages),
     });
   });
   const fffQuestions = [];
@@ -148,6 +175,68 @@ function normalizeSet(data) {
   });
   return { name: str(src.name, LIMITS.name), questions, fffQuestions };
 }
+
+// ---------- Pula pytań ----------
+// Każdy szczebel ma stały poziom pytań. Szczebel, którego poziomu nie ma w zestawie, dostaje najbliższy
+// obecny poziom (przy równej odległości niższy), w miarę możliwości taki, któremu zostają zapasowe pytania.
+// Wynik zależy tylko od zestawu i długości drabinki: [null, poziom szczebla 1, …, poziom szczebla N].
+function rungLevels(questions, rungs) {
+  const counts = {};
+  for (const q of questions) counts[q.level] = (counts[q.level] || 0) + 1;
+  const present = Object.keys(counts).map(Number);
+  const out = [null];
+  const demand = {};
+  if (!present.length) { for (let r = 1; r <= rungs; r++) out.push(null); return out; }
+  const absent = [];
+  for (let r = 1; r <= rungs; r++) {
+    const t = levelForRung(r, rungs);
+    if (counts[t]) { out[r] = t; demand[t] = (demand[t] || 0) + 1; } else { out[r] = null; absent.push(r); }
+  }
+  for (const r of absent) {
+    const t = levelForRung(r, rungs);
+    const byDist = present.slice().sort((a, b) => Math.abs(a - t) - Math.abs(b - t) || a - b);
+    const lvl = byDist.find((l) => counts[l] > (demand[l] || 0)) ?? byDist[0];
+    out[r] = lvl;
+    demand[lvl] = (demand[lvl] || 0) + 1;
+  }
+  return out;
+}
+
+// Ilu kolejnych graczy obsłuży zestaw (pełna drabinka bez powtórek) i których szczebli brakuje.
+function poolCapacity(questions, rungs, usedIds) {
+  const used = new Set(usedIds || []);
+  const levels = rungLevels(questions, rungs);
+  const demand = {};
+  for (let r = 1; r <= rungs; r++) if (levels[r] != null) demand[levels[r]] = (demand[levels[r]] || 0) + 1;
+  const free = {};
+  for (const q of questions) if (!used.has(q.id)) free[q.level] = (free[q.level] || 0) + 1;
+  let players = Infinity;
+  for (const [l, k] of Object.entries(demand)) players = Math.min(players, Math.floor((free[l] || 0) / k));
+  if (!Object.keys(demand).length) players = 0;
+  const missing = [];
+  for (let r = 1; r <= rungs; r++) {
+    const l = levels[r];
+    if (l == null || (free[l] || 0) < demand[l]) missing.push(r);
+  }
+  return { players: Math.min(players, 99), missing };
+}
+
+// Stan puli dla prowadzącego (bez treści i identyfikatorów pytań).
+function poolStatus(s) {
+  const cap = poolCapacity(s.questions, s.ladder.length, s.usedQuestions);
+  const current = s.fff ? s.fff.questionId : null;
+  const revealedFff = new Set(s.revealedFff || []);
+  return {
+    playersLeft: cap.players,
+    missing: cap.missing,
+    fffLeft: s.fffQuestions.filter((q) => !revealedFff.has(q.id) && q.id !== current).length,
+    fffTotal: s.fffQuestions.length,
+  };
+}
+
+const MSG_NO_QUESTIONS = (missing) => 'Brakuje pytań na ' + (missing.length === 1 ? 'szczeblu ' : 'szczeblach ') + missing.join(', ')
+  + '. Pytania z tego zestawu już padły. Zmień zestaw albo zacznij zestaw od nowa.';
+const MSG_NO_FFF = 'Pytania eliminacyjne się skończyły. Zmień zestaw, zacznij zestaw od nowa albo wybierz gracza ręcznie.';
 
 // ---------- Imiona ----------
 
@@ -304,6 +393,7 @@ function createGame(opts = {}) {
 
   // ---------- Narzędzia ----------
   function commit() {
+    armAuto();
     s.lastActivity = now();
     const important = s.phase !== committedPhase;
     committedPhase = s.phase;
@@ -354,8 +444,26 @@ function createGame(opts = {}) {
     return pick(list);
   }
 
-  // Pula pytań: nieużyte → użyte, ale nieodkryte (np. wymienione) → odkryte (powtórka, ostrzeżenie dla hosta).
+  // Poziom szczebla (stały dla zestawu) i nieużyte pytania z tego poziomu.
+  const levelOfRung = (rung) => rungLevels(s.questions, s.ladder.length)[rung];
+  const freeAt = (level, exceptId) => {
+    const used = new Set(s.usedQuestions);
+    return s.questions.filter((q) => q.level === level && !used.has(q.id) && q.id !== exceptId);
+  };
+  // Ile szczebli od `rung` do końca drabinki korzysta z poziomu `level`.
+  const demandFrom = (rung, level) => {
+    const lv = rungLevels(s.questions, s.ladder.length);
+    let n = 0;
+    for (let r = rung; r < lv.length; r++) if (lv[r] === level) n++;
+    return n;
+  };
+  const pool = () => poolStatus(s);
+
+  // Pytanie dla szczebla: nieużyte z poziomu szczebla. Awaryjnie (pula wyczerpana w trakcie rundy):
+  // nieużyte z najbliższego poziomu → użyte, ale nieodkryte → odkryte (powtórka, ostrzeżenie dla hosta).
   function pickQuestion(rung, currentId) {
+    const own = freeAt(levelOfRung(rung), currentId);
+    if (own.length) return { q: pick(own), repeated: false };
     const target = levelForRung(rung, s.ladder.length);
     const pool = s.questions.filter((q) => q.id !== currentId);
     const used = new Set(s.usedQuestions);
@@ -378,11 +486,10 @@ function createGame(opts = {}) {
     const revealed = new Set(s.revealedFff);
     const unused = list.filter((q) => !used.has(q.id));
     if (unused.length) return pick(unused);
-    const hidden = list.filter((q) => !revealed.has(q.id));
+    const current = s.fff ? s.fff.questionId : null;
+    const hidden = list.filter((q) => !revealed.has(q.id) && q.id !== current);
     if (hidden.length) return pick(hidden);
-    const last = s.usedFff[s.usedFff.length - 1];
-    const others = list.filter((q) => q.id !== last);
-    return pick(others.length ? others : list);
+    return null; // wszystkie pokazane – prowadzący zmienia zestaw albo zaczyna go od nowa
   }
 
   function newRound(player) {
@@ -415,7 +522,7 @@ function createGame(opts = {}) {
     Object.assign(r, {
       questionId: q.id, questionShown: false, questionRepeated: repeated, shownCount: 0, removed: [],
       proposal: null, selected: null, selectStack: [], locked: false,
-      result: null, request: null, audience: null, phone: null, tips: newTips(),
+      result: null, request: null, audience: null, phone: null, tips: newTips(), answerAt: null, answerLeft: null,
     });
     s.phase = 'Q_READY';
     return null;
@@ -527,6 +634,7 @@ function createGame(opts = {}) {
     const r = s.round;
     cancel('audience');
     if (!r || !r.audience || r.audience.status !== 'voting') return;
+    if (s.settings.auto) addComputerVotes();
     r.audience.status = 'closed';
     r.lifelines.audience = 'used';
     fx('audienceClosed');
@@ -589,6 +697,109 @@ function createGame(opts = {}) {
     }
   }
 
+  // ---------- Gra bez prowadzącego ----------
+  // Po każdej zmianie wiadomo, jaki jest następny krok i za ile. Krok to zwykła akcja prowadzącego,
+  // więc reguły są jedne. Czas kroku liczy się od chwili, gdy ten krok stał się następny.
+  const reading = (t) => (s.settings.lektor ? 1800 + String(t || '').length * 66 : Math.min(9000, 1500 + String(t || '').length * 62));
+  const others = () => s.players.filter((p) => p.connected && !p.noDevice && !(s.round && p.id === s.round.playerId));
+  const leader = () => (s.settings.online ? s.players.find((p) => p.connected && !p.noDevice) || null : null);
+
+  // Kto następny: jedna osoba siada od razu, przy większej liczbie są eliminacje.
+  function nextPlayer() {
+    const el = fffEligible();
+    if (!el.length) return s.phase === 'FFF_RESULTS' ? HOST.toLobby() : fail('NO_PLAYER', 'Nie ma kto grać. Poczekaj na graczy.');
+    const again = s.phase === 'FFF_RESULTS' ? (s.fffMisses || 0) + 1 : 0;
+    s.fffMisses = again;
+    if (el.length === 1 || again >= 2 || !pickFff()) return HOST.assignPlayer({ playerId: pick(el).id });
+    return HOST.startFff();
+  }
+  const canGoOn = () => fffEligible().length > 0 && pool().playersLeft > 0;
+
+  // Szansa, że komputer (sala albo przyjaciel) trafi: maleje ze szczeblem.
+  function computerPick(q, easy, drop) {
+    const left = LETTERS.filter((l) => !s.round.removed.includes(l));
+    const p = easy - (drop * (s.round.level - 1)) / Math.max(1, s.ladder.length - 1);
+    return random() < p ? q.correct : pick(left.filter((l) => l !== q.correct));
+  }
+  // Przy małej grupie głosuje też sala złożona z komputera, żeby koło miało sens.
+  function addComputerVotes() {
+    if (others().length >= 3) return;
+    const q = question();
+    for (let i = 0; i < 20; i++) s.round.audience.votes[`sala${i}`] = computerPick(q, 0.8, 0.45);
+  }
+
+  function lockIn(letter) {
+    const e = s.round.selected === letter ? null : selectLetter(letter);
+    return e || HOST.lock();
+  }
+  function timeUp() {
+    const letter = s.round.selected || s.round.proposal;
+    if (letter) return lockIn(letter);
+    HOST.walkAway();
+    s.round.final.timeout = true;
+    return null;
+  }
+
+  function autoStep() {
+    const r = s.round;
+    const q = question();
+    const step = (name, ms, run) => ({ key: [s.phase, r ? `${r.playerId}/${r.level}/${r.questionId}` : '', name].join('|'), ms, run });
+    if (s.phase === 'FFF_RESULTS') {
+      const shown = Math.max(0, (s.fff.revealAt || 0) - now());
+      if (s.fff.tie) return step('remis', shown + 2500, () => HOST.drawTie());
+      if (s.fff.winnerId && playerById(s.fff.winnerId)) return step('fotel', shown + 4500, () => HOST.confirmWinner({}));
+      return step('nikt', shown + 4500, nextPlayer);
+    }
+    if (s.phase === 'INTRO_PLAYER') return step('start', 6000, () => HOST.startRound());
+    if (s.phase === 'Q_READY') return step('pytanie', 2200, () => HOST.showQuestion());
+    if (s.phase === 'Q_SHOWN') return step('A', reading(q.text), () => HOST.showAnswer());
+    if (s.phase === 'Q_ANSWERS' && r.shownCount < 4) return step(LETTERS[r.shownCount], (s.settings.lektor ? 1300 : 900) + String(q.answers[LETTERS[r.shownCount - 1]] || '').length * (s.settings.lektor ? 70 : 55), () => HOST.showAnswer());
+    if (canPick()) {
+      if (r.audience && r.audience.status === 'voting') return others().length ? null : step('sala', 5000, () => { closeAudience(); return null; });
+      if (r.phone && r.phone.status === 'ringing') {
+        return r.phone.friendId !== 'bot' ? null : step('telefon', 5000, () => {
+          const letter = computerPick(q, 0.92, 0.5);
+          return answerPhone(letter, 50 + 10 * Math.floor(random() * 5));
+        });
+      }
+      return step('czas', Math.max(0, r.answerAt - now()), timeUp);
+    }
+    if (s.phase === 'Q_LOCKED') return step('wynik', s.settings.lektor ? 2600 : 1800, () => HOST.reveal());
+    if (s.phase === 'Q_REVEAL') return step('dalej', r.result.ok ? 5200 : 6000, () => HOST.next());
+    if (inPhase('GAME_OVER', 'WIN') && canGoOn()) return step('nastepny', 11000, nextPlayer);
+    return null;
+  }
+
+  // Czas na odpowiedź stoi, gdy trwa koło ratunkowe, a po nim zostaje co najmniej 15 s.
+  function armAnswerTime() {
+    const r = s.round;
+    if (!r) return;
+    if (canPick() && !lifelineBusy()) {
+      if (!r.answerAt) { r.answerAt = now() + (r.answerLeft || s.settings.answerSeconds * 1000 + 1500); s.auto = null; }
+      const p = playerById(r.playerId);
+      if (s.settings.online && p && !p.connected && r.answerAt > now() + 20000) { r.answerAt = now() + 20000; s.auto = null; }
+    } else if (r.answerAt) {
+      r.answerLeft = Math.max(15000, r.answerAt - now());
+      r.answerAt = null;
+    }
+  }
+
+  function armAuto() {
+    if (!s.settings.auto || disposed) return;
+    if (s.revealing || s.phase === 'ENDED') { cancel('auto'); return; }
+    armAnswerTime();
+    const st = autoStep();
+    if (!st) { cancel('auto'); s.auto = null; return; }
+    if (!s.auto || s.auto.key !== st.key) s.auto = { key: st.key, at: now() + st.ms };
+    schedule('auto', Math.max(s.auto.at, now() + 20), () => {
+      if (s.revealing || s.phase === 'ENDED') return;
+      s.auto = null;
+      const r = st.run();
+      if (r && r.ok === false) { console.error('Automat:', st.key, r.error); s.auto = { key: st.key, at: now() + 5000 }; }
+      commit();
+    });
+  }
+
   // ---------- Akcje prowadzącego ----------
   const HOST = {
     lockJoin(a) {
@@ -641,10 +852,30 @@ function createGame(opts = {}) {
       return null;
     },
 
+    // Start gry bez prowadzącego (przycisk „Zacznij grę”).
+    autoStart() {
+      if (!s.settings.auto) return fail('NOT_AUTO');
+      if (!inPhase('LOBBY', 'GAME_OVER', 'WIN')) return fail('WRONG_PHASE');
+      return nextPlayer();
+    },
+
+    // Od nowa: wszyscy mogą znowu grać, a wyczerpana pula pytań wraca.
+    rematch() {
+      if (!inPhase('LOBBY', 'GAME_OVER', 'WIN')) return fail('WRONG_PHASE');
+      for (const p of s.players) p.played = false;
+      if (pool().playersLeft < 1) HOST.resetQuestions();
+      s.round = null;
+      s.fff = null;
+      s.phase = 'LOBBY';
+      return null;
+    },
+
     startFff() {
       if (!inPhase('LOBBY', 'FFF_RESULTS', 'GAME_OVER', 'WIN')) return fail('WRONG_PHASE');
+      const st = pool();
+      if (st.playersLeft < 1) return fail('NO_QUESTIONS', MSG_NO_QUESTIONS(st.missing));
       const q = pickFff();
-      if (!q) return fail('NO_FFF');
+      if (!q) return fail('NO_FFF', MSG_NO_FFF);
       s.usedFff = s.usedFff.filter((x) => x !== q.id);
       s.usedFff.push(q.id);
       const t0 = now();
@@ -703,6 +934,8 @@ function createGame(opts = {}) {
       if (!inPhase('LOBBY', 'FFF_RESULTS', 'GAME_OVER', 'WIN')) return fail('WRONG_PHASE');
       const p = playerById(a.playerId);
       if (!p) return fail('NO_PLAYER');
+      const st = pool();
+      if (st.playersLeft < 1) return fail('NO_QUESTIONS', MSG_NO_QUESTIONS(st.missing));
       s.showRules = false;
       cancel('fff');
       s.fff = null;
@@ -805,7 +1038,28 @@ function createGame(opts = {}) {
 
     replaceQuestion() {
       if (!inPhase(...BEFORE_LOCK)) return fail('WRONG_PHASE');
-      return loadQuestion(); // typy kasowane bez punktów
+      const r = s.round;
+      const level = levelOfRung(r.level);
+      // zapas: po wymianie każdy dalszy szczebel z tego poziomu nadal musi mieć swoje pytanie
+      if (freeAt(level, r.questionId).length < demandFrom(r.level, level)) {
+        return fail('NO_SPARE', 'W zestawie nie ma już innego pytania na ten szczebel.');
+      }
+      const old = r.questionId;
+      const unseen = !r.questionShown;
+      const res = loadQuestion(); // typy kasowane bez punktów
+      // pytanie, którego sala nie widziała, wraca do puli
+      if (!res && unseen && old) s.usedQuestions = s.usedQuestions.filter((x) => x !== old);
+      return res;
+    },
+
+    resetQuestions() {
+      if (!inPhase('LOBBY', 'FFF_RESULTS', 'GAME_OVER', 'WIN')) return fail('WRONG_PHASE');
+      const keep = s.fff ? s.fff.questionId : null;
+      s.usedQuestions = [];
+      s.revealedQuestions = [];
+      s.usedFff = keep ? [keep] : [];
+      s.revealedFff = keep ? [keep] : [];
+      return null;
     },
 
     undo() {
@@ -875,7 +1129,8 @@ function createGame(opts = {}) {
       if (e) return e;
       const r = s.round;
       let friend = null;
-      if (a.friendId != null) {
+      if (a.friendId === 'bot' && s.settings.auto) friend = { id: 'bot', name: 'Komputer' };
+      else if (a.friendId != null) {
         friend = playerById(a.friendId);
         if (!friend || friend.id === r.playerId) return fail('NO_PLAYER');
         if (!friend.connected) return fail('NOT_CONNECTED');
@@ -1009,9 +1264,15 @@ function createGame(opts = {}) {
     });
   }
 
-  function seatLifeline(type) {
+  function seatLifeline(type, friendId) {
     return act(() => {
       if (!LIFELINES.includes(type)) return fail('BAD_LIFELINE');
+      if (s.settings.auto && canPick()) { // bez prowadzącego koło rusza od razu
+        if (type === 'fifty') return HOST.fifty();
+        if (type === 'audience') return HOST.audienceStart();
+        const list = others();
+        return HOST.phoneStart({ friendId: friendId || (list.length ? pick(list).id : 'bot') });
+      }
       if (!inPhase('Q_SHOWN', 'Q_ANSWERS', 'Q_SELECTED')) return fail('WRONG_PHASE');
       const st = s.round.lifelines[type];
       if (st === 'disabled') return fail('LIFELINE_DISABLED');
@@ -1020,6 +1281,42 @@ function createGame(opts = {}) {
       fx('lifelineRequest', { lifeline: type }); // pole `type` zajęte przez typ fx
       return null;
     });
+  }
+
+  // Bez prowadzącego gracz w fotelu sam zatwierdza odpowiedź i sam rezygnuje.
+  function seatFinal() {
+    return act(() => {
+      if (!s.settings.auto) return fail('NOT_AUTO');
+      if (!canPick()) return fail('WRONG_PHASE');
+      if (lifelineBusy()) return fail('LIFELINE_ACTIVE');
+      const letter = s.round.proposal || s.round.selected;
+      return letter ? lockIn(letter) : fail('NO_PROPOSAL', 'Najpierw wybierz odpowiedź.');
+    });
+  }
+  function seatLeave() {
+    return act(() => (s.settings.auto ? HOST.walkAway() : fail('NOT_AUTO')));
+  }
+
+  // Gra online: zaczyna i porządkuje pierwsza osoba w pokoju.
+  function lead(playerId, co, id) {
+    return act(() => {
+      const l = leader();
+      if (!l || l.id !== playerId) return fail('NOT_LEAD');
+      if (co === 'start') return HOST.autoStart();
+      if (co === 'rewanz') return HOST.rematch();
+      if (co === 'usun' && id !== playerId) return HOST.kick({ playerId: id });
+      return fail('UNKNOWN_ACTION');
+    });
+  }
+
+  function answerPhone(letter, confidence) {
+    const r = s.round;
+    cancel('phone');
+    r.phone.answer = { letter, confidence };
+    r.phone.status = 'answered';
+    r.lifelines.phone = 'used';
+    fx('phoneAnswered');
+    return null;
   }
 
   function playFff(playerId, answer, receivedAt) {
@@ -1084,12 +1381,7 @@ function createGame(opts = {}) {
       if (!letter) return fail('BAD_LETTER');
       const c = Number(confidence);
       if (typeof confidence !== 'number' || !Number.isFinite(c) || c < 0 || c > 100) return fail('BAD_CONFIDENCE');
-      cancel('phone');
-      r.phone.answer = { letter, confidence: Math.round(c) };
-      r.phone.status = 'answered';
-      r.lifelines.phone = 'used';
-      fx('phoneAnswered');
-      return null;
+      return answerPhone(letter, Math.round(c));
     });
   }
 
@@ -1145,6 +1437,7 @@ function createGame(opts = {}) {
     for (const role of ['screen', 'seat']) if (s.devices[role]) s.devices[role].connected = false;
     fffNoCloseBefore = now() + RESTORE_FFF_MIN_MS;
     armTimers();
+    armAuto();
   }
 
   return {
@@ -1154,6 +1447,11 @@ function createGame(opts = {}) {
     host,
     seatPropose,
     seatLifeline,
+    seatFinal,
+    seatLeave,
+    lead,
+    leaderId: () => { const l = leader(); return l ? l.id : null; },
+    goesOn: () => !!s.settings.auto && canGoOn(),
     playFff,
     playVote,
     playTip,
@@ -1174,10 +1472,10 @@ function createGame(opts = {}) {
     setJoinInfo(joinUrl, qr) { s.joinUrl = joinUrl; s.qr = qr; },
     // Zmiana zestawu pytań między graczami (games.changeSet). Gra wraca do lobby z nowym zestawem;
     // uczestnicy, wyniki, ranking typerów i drabinka zostają.
-    canChangeSet: () => !s.revealing && ['LOBBY', 'GAME_OVER', 'WIN'].includes(s.phase),
+    canChangeSet: () => !s.revealing && ['LOBBY', 'FFF_RESULTS', 'GAME_OVER', 'WIN'].includes(s.phase),
     replaceSet(setData) {
       if (s.phase === 'ENDED') return fail('GAME_ENDED');
-      if (s.revealing || !inPhase('LOBBY', 'GAME_OVER', 'WIN')) return fail('WRONG_PHASE', 'Zestaw można zmienić w lobby albo po zakończeniu rundy gracza.');
+      if (s.revealing || !inPhase('LOBBY', 'FFF_RESULTS', 'GAME_OVER', 'WIN')) return fail('WRONG_PHASE', 'Zestaw można zmienić w lobby, po eliminacjach albo po zakończeniu rundy gracza.');
       const set = normalizeSet(setData);
       s.setName = set.name;
       s.questions = set.questions;
@@ -1186,6 +1484,7 @@ function createGame(opts = {}) {
       s.revealedQuestions = [];
       s.usedFff = [];
       s.revealedFff = [];
+      cancel('fff');
       s.round = null;
       s.fff = null;
       s.showRules = false;
@@ -1205,6 +1504,8 @@ function createGame(opts = {}) {
 
 function fromJSON(state, deps = {}) {
   if (!isObj(state) || (state.v !== STATE_VERSION && state.v !== 1)) throw new Error('Nieznany format stanu gry.');
+  // gry zapisane, zanim waluty zostały zakazane: „zł” → „pkt”
+  if (isObj(state.settings) && isMoneyUnit(state.settings.currency)) state = { ...state, settings: { ...state.settings, currency: DEFAULT_SETTINGS.currency } };
   return createGame({ ...deps, state });
 }
 
@@ -1215,6 +1516,9 @@ module.exports = {
   normalizeLadder,
   normalizeSettings,
   normalizeSet,
+  rungLevels,
+  poolCapacity,
+  poolStatus,
   winningsFor,
   percentOf,
   checkName,

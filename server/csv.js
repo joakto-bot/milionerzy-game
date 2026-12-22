@@ -1,10 +1,12 @@
 'use strict';
 // CSV zestawu pytań (PROTOKOL 2): typ;poziom;pytanie;A;B;C;D;poprawna;usun5050;notatka
+// Opcjonalnie (tylko pytania główne): zdjecie;zdjecie_A;zdjecie_B;zdjecie_C;zdjecie_D – adresy zdjęć.
 // Import: separator ; lub , wykrywany z nagłówka, cudzysłowy, BOM, CRLF/LF, nagłówki bez względu na
 // wielkość liter i polskie znaki. Eksport: separator ; + BOM + CRLF (Excel w polskiej wersji).
 const setformat = require('./setformat');
 
 const HEADER = ['typ', 'poziom', 'pytanie', 'A', 'B', 'C', 'D', 'poprawna', 'usun5050', 'notatka'];
+const IMAGE_HEADER = ['zdjecie', 'zdjecie_A', 'zdjecie_B', 'zdjecie_C', 'zdjecie_D'];
 const MAX_ROWS = 2000;
 
 // „Usuń 50:50” → „usun5050”, „Kolejność” → „kolejnosc”
@@ -26,7 +28,11 @@ const HEADER_ALIASES = {
   odpowiedza: 'A', odpowiedzb: 'B', odpowiedzc: 'C', odpowiedzd: 'D',
   poprawna: 'poprawna', poprawnaodpowiedz: 'poprawna', odpowiedz: 'poprawna', correct: 'poprawna', kolejnosc: 'poprawna',
   usun5050: 'usun5050', '5050': 'usun5050', fifty: 'usun5050', fiftyremove: 'usun5050',
+  kategoria: 'kategoria', dzial: 'kategoria', category: 'kategoria',
   notatka: 'notatka', ciekawostka: 'notatka', note: 'notatka', uwagi: 'notatka',
+  zdjecie: 'img', obrazek: 'img', image: 'img', zdjeciepytania: 'img',
+  zdjeciea: 'imgA', zdjecieb: 'imgB', zdjeciec: 'imgC', zdjecied: 'imgD',
+  obrazeka: 'imgA', obrazekb: 'imgB', obrazekc: 'imgC', obrazekd: 'imgD',
 };
 
 const TYPES = {
@@ -97,15 +103,26 @@ function serialize(rows, { sep = ';', bom = true } = {}) {
 
 // Zestaw (rozdz. 2) → CSV.
 function setToCsv(data, opts) {
-  const rows = [HEADER];
-  for (const q of (data && data.questions) || []) {
+  const qs = (data && data.questions) || [];
+  // Kolumny zdjęć tylko, gdy zestaw ma zdjęcia – zwykły plik zostaje taki jak dotąd.
+  const withImages = qs.some((q) => q.image || (q.answerImages && Object.keys(q.answerImages).length));
+  const imgCells = (q) => {
+    if (!withImages) return [];
+    const ai = (q && q.answerImages) || {};
+    return [(q && q.image) || '', ai.A || '', ai.B || '', ai.C || '', ai.D || ''];
+  };
+  // Tak samo kolumna kategorii.
+  const withCat = qs.some((q) => q.category);
+  const catCell = (q) => (withCat ? [(q && q.category) || ''] : []);
+  const rows = [HEADER.concat(withCat ? ['kategoria'] : [], withImages ? IMAGE_HEADER : [])];
+  for (const q of qs) {
     rows.push(['pytanie', q.level, q.text, q.answers.A, q.answers.B, q.answers.C, q.answers.D,
-      q.correct || '', (q.fiftyRemove || []).join(''), q.note || '']);
+      q.correct || '', (q.fiftyRemove || []).join(''), q.note || ''].concat(catCell(q), imgCells(q)));
   }
   for (const f of (data && data.fff) || []) {
     const ans = f.answers || {};
-    if (f.type === 'single') rows.push(['eliminacja', '', f.text, ans.A, ans.B, ans.C, ans.D, f.correct || '', '', '']);
-    else rows.push(['kolejnosc', '', f.text, ans.A, ans.B, ans.C, ans.D, (f.order || []).join(''), '', '']);
+    if (f.type === 'single') rows.push(['eliminacja', '', f.text, ans.A, ans.B, ans.C, ans.D, f.correct || '', '', ''].concat(catCell(null), imgCells(null)));
+    else rows.push(['kolejnosc', '', f.text, ans.A, ans.B, ans.C, ans.D, (f.order || []).join(''), '', ''].concat(catCell(null), imgCells(null)));
   }
   return serialize(rows, opts);
 }
@@ -142,7 +159,7 @@ function csvToRaw(text) {
     const t = TYPES[fold(get(cells, 'typ'))];
     const answers = { A: get(cells, 'A'), B: get(cells, 'B'), C: get(cells, 'C'), D: get(cells, 'D') };
     const text = get(cells, 'pytanie');
-    if (!t) { errors.push({ path: `wiersz ${line}`, message: 'Nieznany typ – użyj: pytanie, kolejnosc albo eliminacja.' }); continue; }
+    if (!t) { errors.push({ path: `wiersz ${line}`, message: 'Nieznany typ. Użyj: pytanie, kolejnosc albo eliminacja.' }); continue; }
     if (t === 'pytanie') {
       const lvl = get(cells, 'poziom');
       rowOf[`questions[${questions.length}]`] = line;
@@ -152,6 +169,9 @@ function csvToRaw(text) {
         correct: get(cells, 'poprawna'),
         fiftyRemove: get(cells, 'usun5050'),
         note: get(cells, 'notatka'),
+        category: get(cells, 'kategoria'),
+        image: get(cells, 'img'),
+        answerImages: { A: get(cells, 'imgA'), B: get(cells, 'imgB'), C: get(cells, 'imgC'), D: get(cells, 'imgD') },
       });
     } else if (t === 'kolejnosc') {
       rowOf[`fff[${fff.length}]`] = line;
@@ -166,7 +186,8 @@ function csvToRaw(text) {
 
 const FIELD_LABELS = {
   level: 'poziom', text: 'pytanie', correct: 'poprawna', order: 'poprawna', fiftyRemove: 'usun5050',
-  note: 'notatka', answers: 'odpowiedzi', 'answers.A': 'A', 'answers.B': 'B', 'answers.C': 'C', 'answers.D': 'D', type: 'typ',
+  note: 'notatka', category: 'kategoria', image: 'zdjecie', 'answerImages.A': 'zdjecie_A', 'answerImages.B': 'zdjecie_B',
+  'answerImages.C': 'zdjecie_C', 'answerImages.D': 'zdjecie_D', answers: 'odpowiedzi', 'answers.A': 'A', 'answers.B': 'B', 'answers.C': 'C', 'answers.D': 'D', type: 'typ',
 };
 
 // CSV → wynik walidacji jak setformat.validateSet; ścieżki błędów jako „wiersz N, kolumna X”.

@@ -1,6 +1,9 @@
 /* Projektor – scena widziana przez całą klasę.
    Zasada: stan z serwera decyduje o scenie (render jest deterministyczny),
    animacje dokładamy tylko przy zmianie względem poprzedniego stanu. */
+import { OKNO, powiedz } from '../shared/okno.js';
+import { polacz, glosnosc, mow, cicho, jezyk, wJezyku as L3, wykryj } from '../shared/lektor.js';
+
 (function () {
   'use strict';
 
@@ -27,7 +30,13 @@
   function setText(e, t) { t = t == null ? '' : String(t); if (e.textContent !== t) e.textContent = t; }
   function tog(e, cls, on) { e.classList.toggle(cls, !!on); }
   function replay(e, cls) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
-  function money(a) { return Milion.fmt.money(a, S && S.game ? S.game.currency : 'zł'); }
+  function money(a) { return Milion.fmt.prize(a, S && S.game); }
+  // Nagrody tekstowe (do 24 znaków) – mniejsza czcionka, gdy tekst dłuższy niż `chars` znaków (zmienna --fit w CSS).
+  function fitPrize(e, chars) {
+    const len = Milion.fmt.hasLabels(S && S.game) ? e.textContent.trim().length : 0;
+    const k = len > chars ? Math.max(0.4, chars / len) : 1;
+    e.style.setProperty('--fit', k.toFixed(3));
+  }
   function sfx(name, opts) { if (!snap && window.Sfx) Sfx.play(name, opts); }
   function plural(n, one, few, many) {
     const d = n % 10; const dd = n % 100;
@@ -126,6 +135,25 @@
   const fffAns = makeAnswers($('fffAnswers'));
   const gAns = makeAnswers($('gAnswers'));
 
+  // Galeria zdjęć odpowiedzi nad pytaniem: kafelek na literę, pokazywany razem z odpowiedzią.
+  const gTiles = {};
+  LETTERS.forEach((L) => {
+    const root = el('figure', 'media g-tile hidden');
+    const frame = el('div', 'media-frame');
+    const mat = el('div', 'media-mat');
+    const img = el('img');
+    img.alt = '';
+    img.decoding = 'async';
+    const badge = el('figcaption', 'g-tile-l', L);
+    const ico = el('span', 'g-tile-ico');
+    mat.appendChild(img);
+    frame.appendChild(mat);
+    root.append(frame, badge, ico);
+    root.addEventListener('animationend', (e) => { if (e.target === root) root.classList.remove('pop'); });
+    $('qGallery').appendChild(root);
+    gTiles[L] = { root, img, ico };
+  });
+
   // ---------- Warstwy ----------
   function showLayer(id) {
     document.querySelectorAll('#stage > .layer').forEach((l) => tog(l, 'on', l.id === id));
@@ -155,7 +183,7 @@
     const best = history.reduce((m, h) => Math.max(m, h.amount || 0), 0);
     history.forEach((h) => {
       const li = el('li', best > 0 && h.amount === best ? 'top' : '');
-      li.append(el('span', 'b-name', h.name), el('span', 'b-why', h.reason === 'win' ? 'milion!' : h.reason === 'walkAway' ? 'rezygnacja' : ''), el('span', 'b-amt', money(h.amount)));
+      li.append(el('span', 'b-name', h.name), el('span', 'b-why', h.reason === 'win' ? 'cała drabinka!' : h.reason === 'walkAway' ? 'rezygnacja' : ''), el('span', 'b-amt', money(h.amount)));
       list.appendChild(li);
     });
     if (wrap) tog(list, 'two', history.length > 8);
@@ -255,7 +283,7 @@
   function fffBanner(f, results) {
     const win = results.find((r) => r.playerId === f.winnerId);
     if (f.tie) return { text: 'Remis! O zwycięzcy zdecyduje losowanie', tie: true };
-    if (win) return { text: 'Najszybciej: ' + win.name + ' – ' + secs(win.timeMs), tie: false };
+    if (win) return { text: 'Najszybciej: ' + win.name + ', ' + secs(win.timeMs), tie: false };
     return { text: 'Nikt nie odpowiedział poprawnie', tie: false };
   }
   function markFffRows(f) {
@@ -521,8 +549,8 @@
       tog(c.col, 'gone', removed.includes(L));
       tog(c.col, 'top', closed && max > 0 && v === max);
     });
-    if (closed) setText($('audFoot'), 'Głosowanie zakończone · ' + a.voted + ' ' + plural(a.voted, 'głos', 'głosy', 'głosów'));
-    else setText($('audFoot'), 'Głosów: ' + a.voted + ' / ' + a.eligible + (pc ? '' : ' · wyniki po zamknięciu'));
+    if (closed) setText($('audFoot'), 'Głosowanie zakończone, ' + a.voted + ' ' + plural(a.voted, 'głos', 'głosy', 'głosów'));
+    else setText($('audFoot'), 'Głosów: ' + a.voted + ' / ' + a.eligible + (pc ? '' : ', wyniki po zamknięciu'));
     if (closed) setText($('audClock'), '');
   }
 
@@ -540,7 +568,7 @@
       ans._key = key;
       ans.textContent = '';
       if (answered) {
-        ans.append(document.createTextNode((name || 'Przyjaciel') + ' stawia na '), el('b', '', ph.answer.letter), document.createTextNode(' – pewność ' + (ph.answer.confidence == null ? '?' : ph.answer.confidence) + '%'));
+        ans.append(document.createTextNode((name || 'Przyjaciel') + ' stawia na '), el('b', '', ph.answer.letter), document.createTextNode(', pewność ' + (ph.answer.confidence == null ? '?' : ph.answer.confidence) + '%'));
         const wasAnswered = prev && prev.round && prev.round.phone && prev.round.phone.answer;
         if (!snap && !wasAnswered) replay(ans, 'pop');
       } else if (ph.status === 'ringing') {
@@ -555,11 +583,11 @@
     if (ph.status !== 'ringing' && window.Sfx) Sfx.stop('phoneRing');
   }
 
-  // ---------- Kwota z odliczaniem ----------
+  // ---------- Nagroda z odliczaniem (tylko liczbowe; tekstowa pojawia się od razu) ----------
   let countRaf = 0;
   function countUp(e, amount, delay, dur) {
     cancelAnimationFrame(countRaf);
-    if (snap || mqReduce.matches || !amount) { setText(e, money(amount)); return; }
+    if (snap || mqReduce.matches || !amount || Milion.fmt.hasLabels(S && S.game)) { setText(e, money(amount)); return; }
     const t0 = performance.now() + delay;
     setText(e, money(0));
     const step = (t) => {
@@ -641,6 +669,7 @@
     setText($('gPlayer'), r.player ? r.player.name : '');
     setText($('gPlateLbl'), 'Pytanie ' + L + ' z ' + N + (step.safe ? ' ★' : ''));
     setText($('gPlateAmt'), money(step.amount));
+    fitPrize($('gPlateAmt'), 11);
     if (!snap && pr && ph === 'Q_SHOWN' && prev.phase === 'Q_READY') replay($('gPlate'), 'bump');
 
     // karty
@@ -662,10 +691,10 @@
     if (ph === 'Q_READY') {
       setText($('readyNo'), 'Pytanie ' + L);
       const ra = $('readyAmt');
-      if (ra._amt !== step.amount) { ra._amt = step.amount; ra.textContent = ''; ra.append(el('span', 'za', 'za'), document.createTextNode(money(step.amount))); }
+      if (ra._amt !== step.amount) { ra._amt = step.amount; ra.textContent = ''; ra.append(el('span', 'za', 'za'), document.createTextNode(money(step.amount))); fitPrize(ra, 16); }
       tog($('readySafe'), 'hidden', !step.safe);
       const w = r.winnings || {};
-      setText($('readyNote'), L > 1 ? 'Masz już ' + money(w.current) + (w.ifWrong ? ' · gwarantowane ' + money(w.ifWrong) : '') : '');
+      setText($('readyNote'), L > 1 ? 'Masz już ' + money(w.current) + (w.ifWrong ? ', gwarantowane ' + money(w.ifWrong) : '') : '');
       if (enter || (pr && pr.level !== r.level)) replay(ready, 'play');
     }
     const fin = $('finalCard');
@@ -683,6 +712,7 @@
         cancelAnimationFrame(countRaf);
         if (zero) setText(amt, 'pytaniu ' + L);
         else countUp(amt, r.final.amount, enter ? 500 : 0, ph === 'WIN' ? 2200 : 1300);
+        if (zero) amt.style.setProperty('--fit', '1'); else fitPrize(amt, 12);
       }
       tog(amt, 'small', zero);
       const lb = s.leaderboard || [];
@@ -693,8 +723,8 @@
       else if (r.final.reason === 'walkAway') {
         why = 'Rezygnacja';
         const c = r.result && r.result.correct;
-        if (c) why += ' · poprawna odpowiedź: ' + c + (q && q.answers[c] ? ': ' + q.answers[c] : '');
-      } else why = r.final.amount > 0 ? 'Błędna odpowiedź · zostaje kwota gwarantowana' : 'Brawa za odwagę!';
+        if (c) why += ', poprawna odpowiedź: ' + c + (q && q.answers[c] ? ': ' + q.answers[c] : '');
+      } else why = r.final.amount > 0 ? 'Błędna odpowiedź, zostaje nagroda gwarantowana' : 'Brawa za odwagę!';
       setText($('finalReason'), why);
       if (enter) replay(fin, 'play');
       if (enter && ph === 'WIN') confetti();
@@ -708,14 +738,24 @@
     const phoneOn = showOv && !!phone && (phone.status !== 'done' || !!(phone.answer && phone.answer.letter));
     const tips = r.tips;
     const tipsOn = hasQ && ['Q_LOCKED', 'Q_REVEAL'].includes(ph) && !!(tips && tips.percent && tips.count > 0);
-    const img = q && q.image && /^(https?:\/\/|\/)/.test(q.image) ? q.image : null;
-    const imgOn = !!img && ((showOv && !audOn && !phoneOn) || (ph === 'Q_REVEAL' && !tipsOn));
+    const img = q ? Milion.imageUrl(q.image) : null;
+    const ansImgs = {};
+    let ansImgCount = 0;
+    LETTERS.forEach((Lt) => {
+      const u = q && q.answerImages ? Milion.imageUrl(q.answerImages[Lt]) : null;
+      ansImgs[Lt] = u;
+      if (u) ansImgCount++;
+    });
+    // zdjęcia na środku: gdy pole nie jest zajęte przez nakładkę koła albo „głos sali”
+    const imgOn = hasQ && (!!img || ansImgCount > 0)
+      && ((showOv && !audOn && !phoneOn) || (['Q_LOCKED', 'Q_REVEAL'].includes(ph) && !tipsOn));
 
     // pytanie
     const qText = $('gQText');
     const sameQ = !!(q && pq && pq.text === q.text && pr.level === r.level);
     if (q) {
       setText(qText, q.text);
+      setText($('gQCat'), q.category || '');
       // długie pytanie bez nakładek: wyższe pola zamiast małego fontu
       L_GAME.classList.remove('q-long');
       let qSize = fitText(qText, qText.parentNode, 52, 30, 28);
@@ -734,6 +774,7 @@
         const txt = q.answers[Lt];
         const shown = txt != null;
         setText(a.text, shown ? txt : '');
+        Milion.setAnswerImage(a.inner, shown ? ansImgs[Lt] : null, 'Zdjęcie odpowiedzi ' + Lt);
         tog(a.root, 'is-hidden', !shown);
         tog(a.root, 'is-gone', removed.includes(Lt));
         const sel = q.selected === Lt;
@@ -785,16 +826,15 @@
     if (aud) renderAudience(aud, q);
     if (phone) renderPhone(phone, prev);
     else if (window.Sfx) Sfx.stop('phoneRing');
-    tog($('qImageBox'), 'hidden', !imgOn);
-    // logo w tle gaśnie, gdy w polu jest nakładka koła, obrazek albo karta końca rundy
+    renderMedia(q, img, ansImgs, ansImgCount, imgOn, sameQ);
+    // logo w tle gaśnie, gdy w polu jest nakładka koła, zdjęcie albo karta końca rundy
     tog(L_GAME, 'logo-off', audOn || tipsOn || phoneOn || imgOn || ph === 'GAME_OVER' || ph === 'WIN');
-    if (img && $('qImage').getAttribute('src') !== img) $('qImage').setAttribute('src', img);
 
     const chip = $('gTips');
     const chipOn = !!tips && hasQ && ['Q_SHOWN', 'Q_ANSWERS', 'Q_SELECTED'].includes(ph) && (tips.open || tips.count > 0) && tips.eligible > 0;
     tog(chip, 'hidden', !chipOn);
     tog(chip, 'open', chipOn && tips.open);
-    if (chipOn) setText(chip, tips.open ? 'Sala typuje: ' + tips.count + ' z ' + tips.eligible : 'Typy sali: ' + tips.count + ' · zamknięte');
+    if (chipOn) setText(chip, tips.open ? 'Sala typuje: ' + tips.count + ' z ' + tips.eligible : 'Typy sali: ' + tips.count + ', zamknięte');
     if (ph !== 'Q_REVEAL') { $('safeBanner').classList.remove('show'); L_GAME.classList.remove('safe-on'); }
 
     renderLifelines(s, prev);
@@ -804,6 +844,43 @@
     if (window.Sfx) {
       if (Q_ACTIVE.includes(ph) && !s.revealing) Sfx.bed(L); else Sfx.stopBed();
     }
+  }
+
+  // Zdjęcie pytania + kafelki zdjęć odpowiedzi (stany jak pola odpowiedzi: zaznaczona, poprawna…).
+  function renderMedia(q, img, ansImgs, count, on, sameQ) {
+    const box = $('qMedia');
+    const wasOn = !box.classList.contains('hidden');
+    tog(box, 'hidden', !on);
+    tog(box, 'has-q', !!img);
+    tog(box, 'has-gal', count > 0);
+    box.dataset.tiles = String(count);
+    tog($('qImageBox'), 'hidden', !img);
+    const qi = $('qImage');
+    if (img && qi.getAttribute('src') !== img) qi.setAttribute('src', img);
+    qi.alt = img ? 'Zdjęcie do pytania' : '';
+    if (!on) return;
+    if (!snap && (!wasOn || !sameQ)) replay(box, 'enter');
+    const result = S && S.round ? S.round.result : null;
+    const removed = (q && q.removed) || [];
+    LETTERS.forEach((L) => {
+      const t = gTiles[L];
+      const u = ansImgs[L];
+      const wasHidden = t.root.classList.contains('hidden');
+      tog(t.root, 'hidden', !u);
+      if (!u) return;
+      if (t.img.getAttribute('src') !== u) t.img.setAttribute('src', u);
+      t.img.alt = 'Zdjęcie odpowiedzi ' + L + (q.answers[L] ? ': ' + q.answers[L] : '');
+      const sel = q.selected === L;
+      let st = '';
+      if (result && result.ok !== undefined && result.ok !== null) {
+        if (result.correct === L) st = 'is-correct';
+        else if (result.ok === false && sel) st = 'is-wrong';
+      } else if (sel) st = q.locked ? 'is-locked' : 'is-selected';
+      ['is-selected', 'is-locked', 'is-correct', 'is-wrong'].forEach((c) => tog(t.root, c, c === st));
+      tog(t.root, 'is-gone', removed.includes(L));
+      setText(t.ico, st === 'is-correct' ? '✓' : st === 'is-wrong' ? '✗' : '');
+      if (!snap && wasHidden && wasOn && sameQ) replay(t.root, 'pop');
+    });
   }
 
   // ---------- ENDED ----------
@@ -843,10 +920,10 @@
     const N = g.ladder.length;
     setText($('rLadder'), N + ' pytań, ostatnie za ' + money(g.ladder[N - 1].amount) + '.');
     const safe = g.ladder.filter((x) => x.safe).map((x) => money(x.amount));
-    setText($('rSafe'), safe.length ? 'Kwoty gwarantowane ★ ' + safe.join(' i ') + ' – tych już nie stracisz.' : 'Po błędzie gra się kończy.');
+    setText($('rSafe'), safe.length ? 'Nagrody gwarantowane ★ ' + safe.join(' i ') + '. Tych już nie stracisz.' : 'Po błędzie gra się kończy.');
     const names = { fifty: '50:50', audience: 'pytanie do publiczności', phone: 'telefon do przyjaciela' };
     const ll = (g.lifelines || []).map((x) => names[x]).filter(Boolean);
-    setText($('rLifelines'), ll.length ? ll.join(', ') + ' – każde koło raz.' : 'W tej grze bez kół ratunkowych.');
+    setText($('rLifelines'), ll.length ? ll.join(', ') + '. Każde koło raz.' : 'W tej grze bez kół ratunkowych.');
   }
 
   // ---------- Główny render ----------
@@ -873,10 +950,47 @@
     else if (!GAME_PHASES.includes(ph) && window.Sfx) Sfx.stopBed();
   }
 
+  // Lektor: mówi raz przy każdej zmianie na ekranie. Pytanie i odpowiedzi ustawiają się w kolejce, reszta przerywa.
+  let podlaczony = null;
+  function mowa(s, prev) {
+    const st = (s.game && s.game.settings) || {};
+    if (!window.Sfx || !Sfx.isUnlocked() || !st.lektor || !prev) return;
+    if (podlaczony !== Sfx.context()) { podlaczony = Sfx.context(); polacz(podlaczony, (on) => Sfx.duck(on)); }
+    glosnosc(Sfx.isMuted() ? 0 : Sfx.getVolume());
+    jezyk(st.jezyk);
+    const r = s.round, p = prev.round, ph = s.phase, weszlo = prev.phase !== ph, q = r && r.question;
+    const kto = r && r.player ? r.player.name : '', j = q ? wykryj(q.text) : undefined;
+    if (weszlo) {
+      if (ph === 'FFF_QUESTION') { mow(L3('Eliminacje.', 'The qualifying round.', 'Die Vorrunde.')); return void mow(s.fff.text, { po: true, j: wykryj(s.fff.text) }); }
+      if (ph === 'INTRO_PLAYER') return void mow(L3(`${kto}, zapraszam na gorący fotel.`, `${kto}, you are in the hot seat.`, `${kto}, bitte auf den heißen Stuhl.`));
+      if (ph === 'Q_READY') { const za = money(s.game.ladder[r.level - 1].amount); return void mow(L3(`Pytanie za ${za}.`, `This question is for ${za}.`, `Die Frage für ${za}.`)); }
+      if (ph === 'Q_SHOWN') return void mow(q.text, { po: true, j });
+      if (ph === 'Q_LOCKED') return void mow(L3(`Zaznaczamy ${q.selected}. Sprawdźmy.`, `Final answer: ${q.selected}. Let us see.`, `Wir nehmen ${q.selected}. Mal sehen.`));
+      if (ph === 'Q_REVEAL' && r.result) {
+        const c = r.result.correct, tekst = c && q.answers && q.answers[c];
+        mow(r.result.ok ? L3('Dobra odpowiedź!', 'That is correct!', 'Richtig!') : L3('Niestety, to zła odpowiedź.', 'Sorry, that is the wrong answer.', 'Leider ist das falsch.') + (c ? L3(` Poprawna to ${c}`, ` The correct one is ${c}`, ` Richtig ist ${c}`) + (tekst ? ':' : '.') : ''));
+        return void (!r.result.ok && tekst && mow(tekst + '.', { po: true, j })); // odpowiedź w języku pytania
+      }
+      if (ph === 'WIN') return void mow(L3(`Wygrana! ${kto} kończy całą drabinkę!`, `We have a winner! ${kto} has climbed the whole ladder!`, `Gewonnen! ${kto} hat die ganze Leiter geschafft!`));
+      if (ph === 'GAME_OVER') { const suma = money(r.final.amount); return void mow((r.final.timeout ? L3('Koniec czasu. ', 'Time is up. ', 'Die Zeit ist um. ') : '') + L3(`${kto} kończy z wynikiem ${suma}.`, `${kto} leaves with ${suma}.`, `${kto} hört auf mit ${suma}.`)); }
+      if (ph === 'LOBBY' || ph === 'ENDED') return void cicho();
+    }
+    if (r && p && p.player && r.player && p.player.id === r.player.id && p.level === r.level) {
+      if (p.lifelines.fifty !== r.lifelines.fifty && r.lifelines.fifty === 'used') return void mow(L3('Pół na pół. Odpadają dwie błędne odpowiedzi.', 'Fifty-fifty. Two wrong answers go away.', 'Fifty-fifty. Zwei falsche Antworten fallen weg.'));
+      if (r.audience && r.audience.status === 'voting' && !(p.audience && p.audience.status === 'voting')) return void mow(L3('Pytamy publiczność.', 'Let us ask the audience.', 'Wir fragen das Publikum.'));
+      if (r.phone && r.phone.status === 'ringing' && !(p.phone && p.phone.status === 'ringing')) return void mow(L3('Dzwonimy do przyjaciela.', 'Let us call a friend.', 'Wir rufen einen Freund an.'));
+    }
+    if (ph === 'Q_ANSWERS' && q) {
+      const bylo = p && p.question ? p.question.shownCount || 0 : 0;
+      LETTERS.slice(bylo, q.shownCount || 0).forEach((l) => { if (q.answers && q.answers[l]) mow(l + '. ' + q.answers[l] + '.', { po: true, j }); });
+    }
+  }
+
   function onState(s) {
     if (!s || !s.phase) return;
     const prev = S;
     S = s;
+    try { mowa(s, prev); } catch (e) { console.error(e); }
     if (s.phase === 'PAIRING') pairCode = s.pairCode || pairCode;
     // po sparowaniu w środku gry – bez animacji „od początku”
     if (prev && prev.phase === 'PAIRING' && s.phase !== 'LOBBY') snap = true;
@@ -933,6 +1047,7 @@
   function showSafe(amount) {
     const b = $('safeBanner');
     setText($('safeAmt'), money(amount));
+    fitPrize($('safeAmt'), 17);
     replay(b, 'show');
     L_GAME.classList.add('safe-on');
     gameSeq.at(mqReduce.matches ? 0 : 1300, () => { if (window.Sfx) Sfx.play('safe'); });
@@ -1018,6 +1133,19 @@
     else if (e.key === '-' && window.Sfx) Sfx.setVolume(Sfx.getVolume() - 0.1);
   });
 
+  // Gra online: ekran jest częścią strony gracza. Dźwięk włącza pierwsze dotknięcie, bez osobnego przycisku.
+  if (OKNO) {
+    document.body.classList.add('okno');
+    startBtn.hidden = true;
+    const on = () => { if (window.Sfx) Sfx.unlock(); };
+    window.addEventListener('pointerdown', on);
+    window.addEventListener('keydown', on);
+    const hide = el('button', 'okno-hide', 'Ukryj studio');
+    hide.type = 'button';
+    hide.addEventListener('click', () => powiedz({ ukryj: 1 }));
+    document.body.appendChild(hide);
+  }
+
   // kursor i przycisk chowają się po chwili bezczynności
   let idleT = 0;
   function poke() {
@@ -1063,7 +1191,7 @@
   }
 
   renderPairing('');
-  conn = Milion.connect({ role: 'screen', joinPayload: {}, onState, onFx, onStatus, onJoin, onKicked });
+  conn = Milion.connect({ role: 'screen', joinPayload: OKNO ? { pin: Milion.qs('pin'), online: true } : {}, onState, onFx, onStatus, onJoin, onKicked });
 
   // po wczytaniu fontu – ponowne dopasowanie tekstów
   if (document.fonts && document.fonts.ready) {

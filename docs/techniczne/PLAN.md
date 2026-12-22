@@ -175,7 +175,7 @@ Konsekwencje dla gry:
 - **Zestawy pytań:** lista, dodaj / edytuj / usuń / duplikuj; import i eksport **JSON** i **CSV** (do przygotowania w Excelu / Arkuszach). Import „na ślepo” – bez wyświetlania treści.
 - **Edytor pytania:** treść, odpowiedzi A–D, poprawna, poziom trudności (1–12), opcjonalnie obrazek (upload na serwer), przypisane „dwie błędne do 50:50” (albo losowo).
 - **Pytania eliminacyjne:** osobna lista (typ „ułóż w kolejności” albo „pierwsza poprawna odpowiedź”).
-- **Drabinka:** liczba szczebli (domyślnie 12), kwoty, które szczeble są **gwarantowane**, waluta / jednostka (zł, pkt).
+- **Drabinka:** liczba szczebli (domyślnie 12), kwoty, które szczeble są **gwarantowane**, jednostka punktów (pkt) albo nagrody tekstowe („Plusik”, „Szóstka”). Waluty są zablokowane – gra jest o punkty, nie o pieniądze.
 - **Ustawienia gry:** włączone koła, czas głosowania publiczności, czas telefonu (30 s), limit czasu na pytanie (opcjonalnie), dźwięki tak/nie.
 - **Utwórz grę** → serwer nadaje PIN i pokazuje **link prowadzącego** (i jego QR) do przekazania prowadzącemu.
 - **Historia gier:** wyniki, użyte koła, zwycięzcy.
@@ -292,7 +292,7 @@ Format importu / eksportu zestawu (JSON, ten sam co w wersji 1):
 }
 ```
 
-Ustawienia gry (`settings_json`): `{ "lifelines": ["fifty","audience","phone"], "audienceSeconds": 20, "phoneSeconds": 30, "currency": "zł", "sounds": true }`.
+Ustawienia gry (`settings_json`): `{ "lifelines": ["fifty","audience","phone"], "audienceSeconds": 20, "phoneSeconds": 30, "currency": "pkt", "sounds": true }`.
 
 **REST (tylko organizator, sesja w ciasteczku):** `POST /api/login`, `GET/POST/PUT/DELETE /api/sets…`, `POST /api/sets/:id/import`, `GET /api/sets/:id/export`, `POST /api/games` (zwraca PIN i link prowadzącego), `GET /api/games/:id/history`.
 
@@ -320,7 +320,7 @@ Wysyłanie całego stanu (zamiast małych zmian) upraszcza odzyskiwanie połącz
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ Droga do Miliona · Gra 482193 · Gracz: Ola K.  [Projektor ●] [Tablet ●] [32 ●]│
 ├───────────────────────────────────────────────────────────┬──────────────────┤
-│ Pytanie 7 / 12 · za 40 000 zł ★                           │ 12  1 000 000    │
+│ Pytanie 7 / 12 · za 40 000 pkt ★                           │ 12  1 000 000    │
 │ Która organella jest „elektrownią” komórki?               │ 11    500 000    │
 │                                                           │ ...              │
 │  A: Jądro            B: Mitochondrium                     │ ▶7     40 000 ★  │

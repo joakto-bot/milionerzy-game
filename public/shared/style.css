@@ -42,7 +42,7 @@
   --c-faint: #8C93B8;
 
   /* Akcenty */
-  --c-gold: #F2B544;            /* litery A:, kwoty, napisy */
+  --c-gold: #F2B544;            /* litery A:, nagrody, napisy */
   --c-gold-soft: #E9D29A;
   --c-rail: #C9A85A;
   --c-locked-1: #FFB547;        /* ostateczna odpowiedź – pomarańcz */
@@ -118,7 +118,7 @@ img { max-width: 100%; }
 .hidden { display: none !important; }
 
 /* ---------- Logo (miejsce na prawdziwe logo) ---------- */
-.wordmark { display: inline-flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: .3em; color: var(--c-gold); text-transform: uppercase; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.wordmark { display: inline-flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: .02em; color: var(--c-gold); text-transform: uppercase; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
 .wordmark img { height: 1.6em; width: auto; }
 
 /* ---------- Pole ze ściętymi narożnikami: .lz > .lz-in ---------- */
@@ -195,6 +195,14 @@ img { max-width: 100%; }
 .lz--dim { background-color: var(--c-frame-dim); }
 .lz--dim .lz-in { background: var(--c-gone); color: var(--c-faint); }
 
+/* Miniatura zdjęcia w polu odpowiedzi (Milion.setAnswerImage) – wysokość ustala każdy ekran */
+.ans-img {
+  flex: 0 0 auto; display: block; width: auto; max-width: 45%; height: 48px;
+  object-fit: contain; background: #0B1650;
+  border: 2px solid var(--c-gold-soft, #E9D29A); box-shadow: 0 2px 8px rgba(0,0,0,.45);
+}
+.lz-in.has-img .lz-text:empty { flex: 1 1 0; }
+
 button.lz { width: 100%; color: inherit; }
 button.lz:not(:disabled):active { transform: scale(.985); }
 button.lz:disabled { cursor: default; }
@@ -266,14 +274,14 @@ button.lz:focus-visible { outline: none; background-color: var(--c-gold); --fram
 }
 .btn:hover:not(:disabled) { filter: brightness(1.15); }
 .btn:disabled { background: #13205E; border-color: var(--c-line-dim); color: var(--c-faint); }
-.btn--primary { background: var(--g-locked); border-color: var(--c-locked-frame); color: var(--c-on-locked); font-weight: 700; letter-spacing: .04em; }
+.btn--primary { background: var(--g-locked); border-color: var(--c-locked-frame); color: var(--c-on-locked); font-weight: 700; }
 .btn--ok { background: var(--g-ok); border-color: var(--c-ok-frame); font-weight: 700; }
 .btn--danger { background: var(--g-bad); border-color: var(--c-bad-frame); }
 .btn--ghost { background: transparent; border-width: 1px; }
 .btn--sm { min-height: 36px; padding: 6px 12px; font-size: 16px; }
 
 .card { background: var(--c-panel-2); border: 1px solid var(--c-line); padding: 18px 20px; }
-.label { font-size: 15px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--c-muted); }
+.label { font-size: 15px; font-weight: 600; color: var(--c-muted); }
 .money { font-weight: 700; color: var(--c-gold); font-variant-numeric: tabular-nums; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c-offline); }
 .dot.is-on { background: var(--c-online); }

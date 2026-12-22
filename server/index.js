@@ -8,6 +8,7 @@ const { Server } = require('socket.io');
 
 const defaultConfig = require('./config');
 const dbModule = require('./db');
+const uploads = require('./uploads');
 
 function optionalRequire(name) {
   try {
@@ -22,7 +23,8 @@ function optionalRequire(name) {
 function createServer(overrides = {}) {
   const config = { ...defaultConfig, ...overrides };
   const db = overrides.db || dbModule.open(config.dbFile);
-  const ctx = { config, db, games: null };
+  if (overrides.dataDir && !overrides.uploadsDir) config.uploadsDir = path.join(config.dataDir, 'uploads');
+  const ctx = { config, db, games: null, uploads: uploads.createStore(config.uploadsDir) };
 
   const app = express();
   if (config.trustProxy) app.set('trust proxy', 1);
@@ -68,6 +70,12 @@ function createServer(overrides = {}) {
       res.sendFile(path.join(pub, page, 'index.html'));
     });
   }
+  // Gra online: ekran i sterowanie w jednym oknie (adresy na tej stronie są względne, stąd ukośnik na końcu).
+  app.get('/online', (req, res) => {
+    if (!req.path.endsWith('/')) return res.redirect(302, '/online/' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''));
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(pub, 'online', 'index.html'));
+  });
   // Logo: /assets/logo → pierwszy istniejący z logo.png, logo.webp, logo.svg (własne logo = wrzucenie pliku).
   const LOGO_FILES = ['logo.png', 'logo.webp', 'logo.svg'];
   app.get('/assets/logo', (req, res) => {
@@ -75,6 +83,13 @@ function createServer(overrides = {}) {
     if (!name) return res.status(404).type('text/plain').send('Brak logo');
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(pub, 'assets', name));
+  });
+  // Zdjęcia z pytań: nazwa = skrót treści, więc wolno trzymać je w pamięci podręcznej „na zawsze”.
+  app.get('/uploads/:name', (req, res, next) => {
+    if (!uploads.NAME_RE.test(req.params.name)) return next();
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.sendFile(path.join(ctx.uploads.dir, req.params.name), (err) => { if (err && !res.headersSent) next(); });
   });
   app.use(express.static(pub, { index: false, maxAge: '1h', setHeaders(res, file) {
     if (/\.(html|js|css)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
@@ -87,7 +102,8 @@ function createServer(overrides = {}) {
     console.error(err);
     if (res.headersSent) return;
     if (err.type === 'entity.too.large') {
-      return res.status(413).json({ ok: false, error: 'TOO_LARGE', message: 'Za duży plik lub zapytanie (limit 2 MB).' });
+      const mb = err.limit ? Math.round(err.limit / 1024 / 1024) : 2;
+      return res.status(413).json({ ok: false, error: 'TOO_LARGE', message: `Za duży plik lub zapytanie (limit ${mb} MB).` });
     }
     const status = err.status || (err.type === 'entity.parse.failed' ? 400 : 500);
     res.status(status).json({ ok: false, error: status === 400 ? 'BAD_REQUEST' : 'SERVER_ERROR', message: status === 400 ? 'Niepoprawne dane.' : 'Błąd serwera.' });
@@ -112,10 +128,10 @@ function start() {
     console.log(`  organizator: ${config.publicUrl}/admin`);
     console.log(`  projektor:   ${config.publicUrl}/screen`);
     console.log(`  tablet:      ${config.publicUrl}/seat`);
-    console.log(`  uczniowie:   ${config.publicUrl}/play`);
+    console.log(`  uczestnicy:  ${config.publicUrl}/play`);
     if (/^https:/i.test(config.publicUrl) && !config.trustProxy) {
       console.warn('\nUWAGA: PUBLIC_URL zaczyna się od https://, ale gra sama działa na zwykłym http.');
-      console.warn('W sieci lokalnej ustaw PUBLIC_URL=http://<IP>:' + config.port + ' – inaczej QR i linki nie zadziałają');
+      console.warn('W sieci lokalnej ustaw PUBLIC_URL=http://<IP>:' + config.port + ', inaczej QR i linki nie zadziałają');
       console.warn('(przeglądarka pokaże błąd SSL). https:// tylko za serwerem z certyfikatem, np. Caddy z compose.yml.\n');
     }
   });

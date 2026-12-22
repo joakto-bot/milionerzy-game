@@ -3,7 +3,7 @@
 // Zasada: obiekt budowany OD ZERA z listy dozwolonych pól – nic nie jest kopiowane hurtem ze stanu
 // wewnętrznego. `correct`, `fiftyRemove` i `note` pytania nie wychodzą przed Q_REVEAL do nikogo
 // (wyjątek: po rezygnacji w GAME_OVER `result.correct`). Rozkład typów sali dopiero od Q_LOCKED.
-const { winningsFor, percentOf, LETTERS, Q_PHASES, ROUND_ACTIVE, ROUND_PHASES, FFF_PHASES } = require('./game');
+const { winningsFor, percentOf, poolStatus, LETTERS, Q_PHASES, ROUND_ACTIVE, ROUND_PHASES, FFF_PHASES } = require('./game');
 
 const ROLES = ['host', 'screen', 'seat', 'play'];
 const RESULT_PHASES = ['Q_REVEAL', 'GAME_OVER', 'WIN'];
@@ -29,6 +29,11 @@ function pickSettings(st) {
     revealDelayMs: st.revealDelayMs,
     suspenseByLevel: bool(st.suspenseByLevel),
     sounds: bool(st.sounds),
+    auto: bool(st.auto),
+    online: bool(st.online),
+    lektor: bool(st.lektor),
+    jezyk: st.jezyk || 'pl',
+    answerSeconds: st.answerSeconds,
   };
 }
 
@@ -38,13 +43,15 @@ function buildGame(s, role) {
     pin: s.pin,
     joinUrl: s.joinUrl,
     currency: String(s.settings.currency),
-    ladder: s.ladder.map((r) => ({ amount: r.amount, safe: bool(r.safe) })),
+    ladder: s.ladder.map((r) => (typeof r.label === 'string' && r.label
+      ? { amount: r.amount, safe: bool(r.safe), label: r.label }
+      : { amount: r.amount, safe: bool(r.safe) })),
     lifelines: s.settings.lifelines.slice(),
     settings: pickSettings(s.settings),
     joinLocked: bool(s.joinLocked),
   };
   if ((role === 'host' || role === 'screen') && s.phase === 'LOBBY' && typeof s.qr === 'string') g.qr = s.qr;
-  if (role === 'host') g.setName = String(s.setName || '');
+  if (role === 'host') { g.setName = String(s.setName || ''); g.pool = poolStatus(s); }
   return g;
 }
 
@@ -89,7 +96,12 @@ function buildFff(s, role, playerId, now = Date.now()) {
   return out;
 }
 
-function buildQuestion(s, r, role) {
+// Bez prowadzącego gracz w fotelu steruje grą ze swojego telefonu.
+function drives(s, role, playerId) {
+  return role === 'play' && !!playerId && bool(s.settings.auto) && !!s.round && s.round.playerId === playerId;
+}
+
+function buildQuestion(s, r, role, playerId) {
   const q = r.questionId ? s.questions.find((x) => x.id === r.questionId) : null;
   if (!q) return null;
   if (s.phase === 'INTRO_PLAYER') return null;
@@ -97,17 +109,25 @@ function buildQuestion(s, r, role) {
   if (role !== 'host' && !r.questionShown) return null;
   const shown = Math.max(0, Math.min(4, r.shownCount | 0));
   const answers = {};
-  LETTERS.forEach((l, i) => { answers[l] = role === 'host' || i < shown ? q.answers[l] : null; });
+  const answerImages = {};
+  const imgs = q.answerImages && typeof q.answerImages === 'object' ? q.answerImages : {};
+  LETTERS.forEach((l, i) => {
+    const visible = role === 'host' || i < shown;
+    answers[l] = visible ? q.answers[l] : null;
+    answerImages[l] = visible ? strOrNull(imgs[l]) : null;
+  });
   const out = {
     text: q.text,
+    category: strOrNull(q.category),
     image: strOrNull(q.image),
     answers,
+    answerImages,
     shownCount: shown,
     removed: r.removed.filter((l) => LETTERS.includes(l)),
     selected: letterOrNull(r.selected),
     locked: bool(r.locked),
   };
-  if (role === 'host' || role === 'seat') out.proposal = letterOrNull(r.proposal);
+  if (role === 'host' || role === 'seat' || drives(s, role, playerId)) out.proposal = letterOrNull(r.proposal);
   return out;
 }
 
@@ -151,7 +171,7 @@ function buildPhone(s, r, role, playerId) {
   const p = r.phone;
   if (!p) return null;
   const status = ['ringing', 'answered', 'done'].includes(p.status) ? p.status : 'done';
-  const canSeeAnswer = role === 'host' || role === 'seat' || role === 'screen' || (role === 'play' && !!playerId && playerId === p.friendId);
+  const canSeeAnswer = role === 'host' || role === 'seat' || role === 'screen' || (role === 'play' && !!playerId && playerId === p.friendId) || drives(s, role, playerId);
   return {
     status,
     friend: p.friendId ? { id: p.friendId, name: String(p.friendName || '') } : null,
@@ -203,7 +223,7 @@ function buildRound(s, role, playerId) {
   const out = {
     player: { id: r.playerId, name: player ? player.name : String(r.playerName || '') },
     level: r.level,
-    question: buildQuestion(s, r, role),
+    question: buildQuestion(s, r, role, playerId),
     result: buildResult(s, r, role),
     lifelines: {
       fifty: String(r.lifelines.fifty),
@@ -214,7 +234,8 @@ function buildRound(s, role, playerId) {
     phone: Q_PHASES.includes(s.phase) || s.phase === 'GAME_OVER' || s.phase === 'WIN' ? buildPhone(s, r, role, playerId) : null,
     tips: Q_PHASES.includes(s.phase) || s.phase === 'GAME_OVER' || s.phase === 'WIN' ? buildTips(s, r, role, playerId) : null,
     winnings,
-    final: r.final ? { amount: r.final.amount, reason: String(r.final.reason) } : null,
+    final: r.final ? { amount: r.final.amount, reason: String(r.final.reason), ...(r.final.timeout ? { timeout: true } : {}) } : null,
+    answerAt: s.settings.auto ? numOrNull(r.answerAt) : null,
   };
   if (role === 'host' || role === 'seat') out.request = ROUND_ACTIVE.includes(s.phase) ? strOrNull(r.request) : null;
   if (role === 'host') out.questionRepeated = bool(r.questionRepeated) && !!out.question;
@@ -245,6 +266,13 @@ function filterState(s, { role, playerId = null, now = Date.now() } = {}) {
     out.players = s.players.map((p) => ({ id: p.id, name: p.name, connected: bool(p.connected), noDevice: bool(p.noDevice) }));
   }
   out.playerCount = s.players.length;
+  if (s.settings.auto) {
+    const lead = s.settings.online ? s.players.find((p) => p.connected && !p.noDevice) : null;
+    out.leadId = lead ? lead.id : null;
+    // Czy po tej osobie zagra jeszcze ktoś.
+    out.goesOn = s.players.some((p) => !p.played && p.connected && !p.noDevice) && poolStatus(s).playersLeft > 0;
+    if (role === 'play' && s.settings.online) out.players = s.players.map((p) => ({ id: p.id, name: p.name, connected: bool(p.connected), played: bool(p.played) }));
+  }
   if (role === 'play') {
     const me = playerId ? s.players.find((p) => p.id === playerId) : null;
     const r = s.round;
@@ -255,7 +283,10 @@ function filterState(s, { role, playerId = null, now = Date.now() } = {}) {
       isFriend: !!(r && r.phone && r.phone.friendId === me.id && Q_PHASES.includes(s.phase)),
       played: bool(me.played),
       tip: myTipStats(s, me),
+      drives: drives(s, role, me.id) && ROUND_PHASES.includes(s.phase),
     } : null;
+    // Lista do telefonu do przyjaciela.
+    if (out.me && out.me.drives) out.friends = s.players.filter((p) => p.connected && !p.noDevice && p.id !== me.id).map((p) => ({ id: p.id, name: p.name }));
   }
   if (s.phase === 'ENDED') {
     out.fff = null;

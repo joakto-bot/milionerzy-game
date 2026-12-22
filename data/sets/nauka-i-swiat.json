@@ -1,0 +1,31 @@
+{"name":"Nauka i świat","questions":[
+{"level":1,"category":"Człowiek","text":"Ile palców ma człowiek u jednej ręki?","answers":{"A":"4","B":"10","C":"5","D":"6"},"correct":"C"},
+{"level":1,"category":"Kosmos","text":"Co na niebie zmienia kształt od rogala do pełni?","answers":{"A":"Mars","B":"Słońce","C":"Gwiazda Polarna","D":"Księżyc"},"correct":"D"},
+{"level":2,"category":"Fizyka","text":"W co zamienia się woda, gdy zamarza?","answers":{"A":"W mgłę","B":"W lód","C":"W piasek","D":"W parę"},"correct":"B"},
+{"level":2,"category":"Zwierzęta","text":"Które zwierzę jest najwyższe?","answers":{"A":"Słoń","B":"Żyrafa","C":"Koń","D":"Struś"},"correct":"B"},
+{"level":3,"category":"Matematyka","text":"Ile to jest 15 razy 4?","answers":{"A":"60","B":"45","C":"54","D":"64"},"correct":"A"},
+{"level":3,"category":"Geografia","text":"Na którym kontynencie leżą Chiny?","answers":{"A":"W Afryce","B":"W Ameryce Południowej","C":"W Europie","D":"W Azji"},"correct":"D"},
+{"level":4,"category":"Człowiek","text":"Który narząd filtruje krew i wytwarza mocz?","answers":{"A":"Płuca","B":"Nerki","C":"Żołądek","D":"Serce"},"correct":"B"},
+{"level":4,"category":"Kosmos","text":"Jak nazywa się nasza galaktyka?","answers":{"A":"Wielki Wóz","B":"Andromeda","C":"Droga Mleczna","D":"Orion"},"correct":"C"},
+{"level":5,"category":"Fizyka","text":"Co mierzy się w amperach?","answers":{"A":"Moc","B":"Napięcie","C":"Natężenie prądu","D":"Opór"},"correct":"C"},
+{"level":5,"category":"Geografia","text":"Jaka jest stolica Norwegii?","answers":{"A":"Sztokholm","B":"Oslo","C":"Bergen","D":"Helsinki"},"correct":"B"},
+{"level":6,"category":"Chemia","text":"Który metal jest ciekły w temperaturze pokojowej?","answers":{"A":"Cynk","B":"Cyna","C":"Rtęć","D":"Ołów"},"correct":"C"},
+{"level":6,"category":"Zwierzęta","text":"Które zwierzę ma linie papilarne bardzo podobne do ludzkich?","answers":{"A":"Kangur","B":"Panda","C":"Szop","D":"Koala"},"correct":"D"},
+{"level":7,"category":"Człowiek","text":"Ile chromosomów ma zwykle komórka ciała człowieka?","answers":{"A":"46","B":"48","C":"44","D":"23"},"correct":"A","note":"To 23 pary."},
+{"level":7,"category":"Kosmos","text":"Jak nazywa się największy księżyc Saturna?","answers":{"A":"Europa","B":"Tryton","C":"Tytan","D":"Ganimedes"},"correct":"C","note":"Europa i Ganimedes krążą wokół Jowisza, a Tryton wokół Neptuna."},
+{"level":8,"category":"Kosmos","text":"W którym roku wystrzelono Sputnika 1, pierwszego sztucznego satelitę Ziemi?","answers":{"A":"1949","B":"1961","C":"1969","D":"1957"},"correct":"D"},
+{"level":8,"category":"Chemia","text":"Jakie pH ma czysta woda w temperaturze 25°C?","answers":{"A":"5","B":"7","C":"10","D":"0"},"correct":"B"},
+{"level":9,"category":"Medycyna","text":"Kto odkrył penicylinę?","answers":{"A":"Robert Koch","B":"Edward Jenner","C":"Alexander Fleming","D":"Ludwik Pasteur"},"correct":"C"},
+{"level":9,"category":"Geografia","text":"Jaka jest stolica Mongolii?","answers":{"A":"Taszkent","B":"Ułan Bator","C":"Biszkek","D":"Astana"},"correct":"B"},
+{"level":10,"category":"Matematyka","text":"Ile wynosi 2 do potęgi 10?","answers":{"A":"1024","B":"2048","C":"512","D":"1000"},"correct":"A"},
+{"level":10,"category":"Człowiek","text":"Która kość człowieka jest najmniejsza?","answers":{"A":"Młoteczek","B":"Kość ogonowa","C":"Strzemiączko","D":"Kowadełko"},"correct":"C","note":"Wszystkie trzy kosteczki słuchowe są w uchu środkowym."},
+{"level":11,"category":"Chemia","text":"Który pierwiastek ma liczbę atomową 26?","answers":{"A":"Żelazo","B":"Kobalt","C":"Nikiel","D":"Miedź"},"correct":"A"},
+{"level":11,"category":"Kosmos","text":"Jak nazywa się granica, zza której światło nie ucieknie z czarnej dziury?","answers":{"A":"Heliopauza","B":"Horyzont zdarzeń","C":"Obłok Oorta","D":"Pas Kuipera"},"correct":"B"},
+{"level":12,"category":"Geografia","text":"Jaka jest stolica Bhutanu?","answers":{"A":"Dhaka","B":"Wientian","C":"Katmandu","D":"Thimphu"},"correct":"D"},
+{"level":12,"category":"Fizyka","text":"Kto sformułował w 1927 roku zasadę nieoznaczoności?","answers":{"A":"Niels Bohr","B":"Erwin Schrödinger","C":"Max Planck","D":"Werner Heisenberg"},"correct":"D"}
+],"fff":[
+{"type":"order","text":"Ułóż wyniki od najmniejszego:","answers":{"A":"20 minus 4","B":"3 razy 3","C":"100 podzielić przez 5","D":"5 plus 7"},"order":["B","D","A","C"]},
+{"type":"order","text":"Ułóż zwierzęta od najlżejszego:","answers":{"A":"Słoń","B":"Owca","C":"Kot","D":"Mysz"},"order":["D","C","B","A"]},
+{"type":"order","text":"Ułóż wynalazki od najstarszego:","answers":{"A":"Druk","B":"Internet","C":"Telefon","D":"Koło"},"order":["D","A","C","B"]},
+{"type":"single","text":"Która planeta słynie z szerokich, jasnych pierścieni?","answers":{"A":"Wenus","B":"Merkury","C":"Saturn","D":"Mars"},"correct":"C"}
+]}

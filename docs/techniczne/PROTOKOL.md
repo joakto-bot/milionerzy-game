@@ -31,7 +31,7 @@ games.end(gameId)                                   // kończy grę, zdejmuje bl
 games.regenerateHostToken(gameId)                   // → nowy hostToken (stary przestaje działać)
 games.summary(gameId)                               // → { id, pin, status, phase, players, rounds:[...], createdAt } | null
 games.setsFor(gameId)                               // → [{ id, name, questions, fff, current, available, reason }] – zestawy właściciela gry (bez treści pytań)
-games.changeSet(gameId, setId)                      // → { setId, setName }; rzuca .code = 'WRONG_PHASE' | 'SET_NOT_FOUND' | 'SAME_SET' | 'SET_LOCKED' | 'SET_TOO_SMALL'
+games.changeSet(gameId, setId)                      // (LOBBY, FFF_RESULTS, GAME_OVER, WIN) → { setId, setName }; rzuca .code = 'WRONG_PHASE' | 'SET_NOT_FOUND' | 'SAME_SET' | 'SET_LOCKED' | 'SET_TOO_SMALL'
 ```
 Gra trzyma **kopię** zestawu z chwili utworzenia albo zmiany zestawu (edycja zestawu nie zmienia gry na żywo). Prowadzący może między graczami przełączyć grę na inny zestaw tego samego organizatora (`changeSet`); stan widziany przez prowadzącego ma wtedy `game.setName`. Na czas gry `question_sets.locked_by_game_id = gameId`; `end()` zdejmuje blokadę. Po restarcie serwera menedżer wczytuje gry ze `status = 'live'`.
 
@@ -47,7 +47,8 @@ Zestaw w bazie (`question_sets.data_json`) i w imporcie/eksporcie JSON:
       "correct": "B",
       "fiftyRemove": ["A", "D"],   // opcjonalnie; 2 błędne litery; brak = losowo
       "note": "Ciekawostka",       // opcjonalnie; widzi prowadzący po odkryciu
-      "image": null }              // opcjonalnie; URL obrazka
+      "image": "/uploads/3f…a1.jpg",            // opcjonalnie; zdjęcie do pytania (http(s):// albo ścieżka od /)
+      "answerImages": { "A": "/uploads/…png" } } // opcjonalnie; zdjęcia odpowiedzi – tylko litery ze zdjęciem
   ],
   "fff": [
     { "id": "f1", "type": "order", "text": "Ułóż od najmniejszego:",
@@ -57,6 +58,7 @@ Zestaw w bazie (`question_sets.data_json`) i w imporcie/eksporcie JSON:
   ]
 }
 ```
+- Zdjęcia: `image` i `answerImages` przyjmują adres `http(s)://…` albo ścieżkę od `/` (np. `/uploads/…` z `POST /api/uploads`). Odpowiedź ze zdjęciem może mieć pusty tekst (zdjęcie jest wtedy odpowiedzią); bez zdjęcia tekst jest wymagany. Eliminacje nie mają zdjęć.
 - `level` 1–12 (trudność). Gra losuje na każdy szczebel pytanie o tym poziomie, nieużyte w tej grze; gdy brak – najbliższy poziom. Gra wymaga ≥ 12 pytań i ≥ 1 pytania eliminacyjnego.
 - `id` nadaje serwer, jeśli brak.
 
@@ -70,8 +72,9 @@ Zestaw w bazie (`question_sets.data_json`) i w imporcie/eksporcie JSON:
 ```jsonc
 {
   "ladder": [ { "amount": 500, "safe": false }, { "amount": 1000, "safe": true }, … ],   // domyślnie 12 szczebli z PLAN.md
+  // nagrody tekstowe: { "amount": 1, "label": "Plusik" }, { "amount": 2, "label": "Szóstka", "safe": true }, …
   "settings": {
-    "currency": "zł",
+    "currency": "pkt",           // jednostka nagród liczbowych; waluty (zł, PLN, €, $ …) są odrzucane
     "lifelines": ["fifty", "audience", "phone"],
     "fffSeconds": 20,
     "audienceSeconds": 20,
@@ -82,6 +85,8 @@ Zestaw w bazie (`question_sets.data_json`) i w imporcie/eksporcie JSON:
   }
 }
 ```
+
+**Nagrody to punkty, nie pieniądze.** `amount` (liczba całkowita, rosnąca) służy tylko do logiki gry: kolejność, wygrana, historia. Ekrany pokazują `label` szczebla (1–24 znaki, np. „Szóstka”), a bez niego liczbę z jednostką `currency` (domyślnie `pkt`). Panel organizatora przy nagrodach tekstowych wysyła `amount = 1, 2, 3…`. Serwer odrzuca walutę w `currency` (błąd w `settings.currency`) i w tekście szczebla (np. „100 zł” → błąd w `ladder[i].label`). Gry zapisane wcześniej ze „zł” po wczytaniu pokazują „pkt”.
 
 ## 4. Socket.IO – połączenie
 
@@ -143,7 +148,7 @@ Typy `fx`: `joined {name}`, `fffStart`, `fffAnswer {count}`, `fffResults`, `winn
 | `lock` | – | `Q_SELECTED` | ostateczna odpowiedź → `Q_LOCKED` |
 | `reveal` | – | `Q_LOCKED` | `fx revealing`, po `revealDelayMs` → `Q_REVEAL` + `fx reveal` |
 | `next` | – | `Q_REVEAL` | dobrze i < 12 → `Q_READY` (+1); dobrze i 12 → `WIN`; źle → `GAME_OVER` |
-| `walkAway` | – | `Q_READY`…`Q_SELECTED` | → `GAME_OVER` (zabiera bieżącą kwotę) |
+| `walkAway` | – | `Q_READY`…`Q_SELECTED` | → `GAME_OVER` (zabiera bieżącą nagrodę) |
 | `replaceQuestion` | – | `Q_READY`…`Q_SELECTED` | inne pytanie z tego poziomu, stan pytania od nowa (`Q_READY`) |
 | `undo` | – | `Q_SELECTED`, `Q_LOCKED` | cofa ostatnie `select`/`lock` |
 | `fifty` | – | `Q_ANSWERS` (4 pokazane), `Q_SELECTED` | usuwa 2 błędne |
@@ -153,9 +158,12 @@ Typy `fx`: `joined {name}`, `fffStart`, `fffAnswer {count}`, `fffResults`, `winn
 | `phoneEnd` | – | podczas telefonu | koniec przed czasem |
 | `denyRequest` | – | gdy jest prośba z tabletu | odrzuca prośbę o koło |
 | `toLobby` | – | `GAME_OVER`, `WIN`, `FFF_RESULTS` | → `LOBBY` |
+| `resetQuestions` | – | `LOBBY`, `FFF_RESULTS`, `GAME_OVER`, `WIN` | wszystkie pytania i eliminacje zestawu wracają do puli (bez zmiany fazy) |
 | `listSets` | – | każda | ack `{ ok, sets: [...] }` – zestawy organizatora do wyboru (nazwa, liczba pytań, czy dostępny) |
-| `changeSet` | `{ setId }` | `LOBBY`, `GAME_OVER`, `WIN` | inny zestaw pytań dla kolejnych graczy → `LOBBY`; uczestnicy, historia i ranking typerów zostają, licznik użytych pytań od zera; blokada zestawu przechodzi na nowy |
+| `changeSet` | `{ setId }` | `LOBBY`, `FFF_RESULTS`, `GAME_OVER`, `WIN` | inny zestaw pytań dla kolejnych graczy → `LOBBY`; uczestnicy, historia i ranking typerów zostają, licznik użytych pytań od zera; blokada zestawu przechodzi na nowy |
 | `endGame` | – | każda | → `ENDED` (wszystkim) |
+
+**Pula pytań (E8).** Każdy szczebel ma stały poziom (`rungLevels`: poziom szczebla, a gdy zestaw go nie ma – najbliższy obecny z zapasem, przy remisie niższy). Pytanie raz załadowane jest zużyte do `resetQuestions`/`changeSet`; wyjątek: wymienione, zanim sala je zobaczyła (`replaceQuestion` w `Q_READY`), wraca do puli. `startFff` i `assignPlayer` odmawiają `NO_QUESTIONS`, gdy pula nie wystarczy na pełną drabinkę kolejnego gracza; `startFff` – `NO_FFF`, gdy nie ma niepokazanego pytania eliminacyjnego; `replaceQuestion` – `NO_SPARE`, gdy wymiana odebrałaby pytanie dalszym szczeblom. Prowadzący dostaje `game.pool = { playersLeft, missing: [szczeble], fffLeft, fffTotal }`. Awaryjnie (pula wyczerpana w trakcie rundy) zostaje stare losowanie z `questionRepeated`. `games.create` i `changeSet` wymagają pytania na każdy szczebel (`SET_TOO_SMALL`).
 
 Zaznaczenie i blokada czyszczą prośbę o koło. Zaznaczenie odpowiedzi usuniętej przez 50:50 → `INVALID`. Koło można użyć raz w grze gracza. Podczas głosowania/telefonu nie można blokować odpowiedzi.
 
@@ -172,8 +180,8 @@ Fazy: `PAIRING` (tylko niesparowane urządzenie), `LOBBY`, `FFF_QUESTION`, `FFF_
   "game": {
     "id": "g_…", "pin": "482193", "joinUrl": "https://…/play?pin=482193",
     "qr": "data:image/svg+xml;base64,…",   // QR do joinUrl – tylko host i screen, tylko w LOBBY
-    "currency": "zł",
-    "ladder": [ { "amount": 500, "safe": false }, … ],
+    "currency": "pkt",
+    "ladder": [ { "amount": 500, "safe": false }, … ],   // szczebel może mieć "label" – tekst nagrody
     "lifelines": ["fifty", "audience", "phone"],
     "settings": { … },               // rozdz. 3
     "joinLocked": false
@@ -203,8 +211,9 @@ Fazy: `PAIRING` (tylko niesparowane urządzenie), `LOBBY`, `FFF_QUESTION`, `FFF_
     "level": 7,                     // bieżący szczebel 1–12
     "question": {                   // host: od Q_READY; pozostali: od Q_SHOWN; null gdy brak
       "text": "…",
-      "image": null,
+      "image": null,                // zdjęcie do pytania (albo null)
       "answers": { "A": "…", "B": "…", "C": null, "D": null },   // host: zawsze wszystkie; reszta: tylko pokazane (null = jeszcze nie)
+      "answerImages": { "A": "/uploads/…", "B": null, "C": null, "D": null },   // jak answers: zdjęcie wychodzi razem z odpowiedzią
       "shownCount": 2,              // ile odpowiedzi pokazano (0–4)
       "removed": [],                // litery usunięte przez 50:50
       "proposal": "B",              // propozycja z tabletu (host, seat)
@@ -255,6 +264,7 @@ Fazy: `PAIRING` (tylko niesparowane urządzenie), `LOBBY`, `FFF_QUESTION`, `FFF_
 | `PUT /api/sets/:id` | zapis całego zestawu (format z rozdz. 2); 423 gdy zablokowany; 400 z listą błędów walidacji |
 | `DELETE /api/sets/:id` | 423 gdy zablokowany |
 | `POST /api/sets/:id/duplicate` | kopia |
+| `POST /api/uploads` | ciało = surowy plik zdjęcia (JPG, PNG, GIF, WebP; typ rozpoznawany po bajtach, SVG odrzucany), najwyżej 8 MB → `201 { url: "/uploads/<skrót>.<roz>" }`; 415 – nie obrazek, 413 – za duży; limit 120/min |
 | `POST /api/sets/import` | body: `{ name, format: 'json'\|'csv', content }` → `{ id, questionCount, fffCount }` (bez treści – „import na ślepo”) |
 | `GET /api/sets/:id/export?format=json\|csv` | plik do pobrania; 423 gdy zablokowany |
 | `POST /api/games {setId, ladder?, settings?}` | `{ id, pin, hostUrl, joinUrl }`; `hostUrl` = `${PUBLIC_URL}/host?t=<hostToken>` |

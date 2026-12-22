@@ -7,6 +7,8 @@ const auth = require('./auth');
 const setformat = require('./setformat');
 const csv = require('./csv');
 const { createLimiter } = require('./ratelimit');
+const uploads = require('./uploads');
+const { isMoneyUnit } = require('./rules');
 
 const MAX_IMPORT = 2 * 1024 * 1024;
 
@@ -22,10 +24,16 @@ const GAME_ERRORS = {
   SET_TOO_SMALL: [400, 'Zestaw ma za mało pytań, żeby zagrać (potrzeba co najmniej 12 pytań i 1 pytania eliminacyjnego).'],
   SET_NOT_FOUND: [404, 'Nie znaleziono zestawu.'],
   SET_LOCKED: [423, 'Na tym zestawie trwa już gra. Zakończ ją, aby użyć zestawu ponownie.'],
-  BAD_LADDER: [400, 'Niepoprawna drabinka kwot.'],
-  NO_PIN: [503, 'Brak wolnego PIN-u – spróbuj ponownie za chwilę.'],
-  SHUTDOWN: [503, 'Serwer jest właśnie restartowany – spróbuj za chwilę.'],
+  BAD_LADDER: [400, 'Niepoprawna drabinka nagród.'],
+  NO_PIN: [503, 'Brak wolnego PIN-u. Spróbuj ponownie za chwilę.'],
+  SHUTDOWN: [503, 'Serwer jest właśnie restartowany. Spróbuj za chwilę.'],
 };
+
+// Jednostka nagród zapisanej gry (stare gry mogły mieć „zł” – pokazujemy „pkt”).
+function currencyOf(g) {
+  const c = (g.config && g.config.settings && g.config.settings.currency) || '';
+  return isMoneyUnit(c) ? setformat.DEFAULT_SETTINGS.currency : c;
+}
 
 function gameError(res, e) {
   const m = e && e.code && GAME_ERRORS[e.code];
@@ -66,9 +74,11 @@ module.exports = function (app, ctx) {
   const { config, db } = ctx;
   const router = express.Router();
   const loginLimiter = createLimiter({ limit: 5, windowMs: 60 * 1000 });
-  const sweep = setInterval(() => loginLimiter.sweep(), 5 * 60 * 1000);
+  const uploadLimiter = createLimiter({ limit: 120, windowMs: 60 * 1000 });
+  const sweep = setInterval(() => { loginLimiter.sweep(); uploadLimiter.sweep(); }, 5 * 60 * 1000);
   if (sweep.unref) sweep.unref();
 
+  for (const id of ctx.db.users.ids()) { try { auth.giveSamples(ctx, id); } catch (e) { console.error(e); } }
   const ready = auth.ensureAdmin(ctx).catch((e) => console.error(e));
 
   router.use((req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
@@ -117,7 +127,7 @@ module.exports = function (app, ctx) {
     const set = db.sets.get(req.params.id);
     if (!set || set.ownerId !== req.user.id) { fail(res, 404, 'NOT_FOUND', 'Nie znaleziono zestawu.'); return null; }
     if (set.lockedByGameId && !allowLocked) {
-      fail(res, 423, 'SET_LOCKED', 'Na tym zestawie trwa gra – do jej zakończenia zestawu nie można oglądać ani zmieniać.');
+      fail(res, 423, 'SET_LOCKED', 'Na tym zestawie trwa gra. Do jej zakończenia zestawu nie można oglądać ani zmieniać.');
       return null;
     }
     return set;
@@ -138,6 +148,17 @@ module.exports = function (app, ctx) {
     if (name.length > setformat.LIMITS.name) return { error: `Nazwa zestawu: najwyżej ${setformat.LIMITS.name} znaków.` };
     return { name };
   }
+
+  // ---------- Zdjęcia ----------
+  // Ciało zapytania = surowy plik obrazka (PNG, JPEG, GIF, WebP). Odpowiedź: { ok, url }.
+  router.post('/uploads', express.raw({ type: () => true, limit: uploads.MAX_UPLOAD }), (req, res) => {
+    if (!uploadLimiter.take(req.user.id)) return fail(res, 429, 'RATE_LIMIT', 'Za dużo zdjęć naraz. Odczekaj chwilę.');
+    if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'BAD_INPUT', 'Plik jest pusty.');
+    const store = ctx.uploads || uploads.createStore(config.uploadsDir);
+    const r = store.save(req.body);
+    if (r.error) return fail(res, 415, 'BAD_TYPE', 'To nie jest obsługiwany obrazek. Użyj JPG, PNG, GIF albo WebP.');
+    res.status(201).json({ ok: true, url: r.url });
+  });
 
   // ---------- Zestawy ----------
   router.get('/sets', (req, res) => {
@@ -176,7 +197,7 @@ module.exports = function (app, ctx) {
       result = csv.csvToSet(content, { name: nameOverride });
     }
     // Komunikaty walidacji nie zawierają treści pytań – import „na ślepo”.
-    if (!result.ok) return fail(res, 400, 'VALIDATION', 'Plik zawiera błędy – nic nie zaimportowano.', { errors: result.errors.slice(0, 100) });
+    if (!result.ok) return fail(res, 400, 'VALIDATION', 'Plik zawiera błędy. Nic nie zaimportowano.', { errors: result.errors.slice(0, 100) });
     const id = db.sets.create(req.user.id, result.data.name, result.data);
     res.status(201).json({ ok: true, id, name: result.data.name, ...setformat.counts(result.data) });
   });
@@ -190,10 +211,10 @@ module.exports = function (app, ctx) {
     const set = ownSet(req, res);
     if (!set) return;
     const result = setformat.validateSet(req.body);
-    if (!result.ok) return fail(res, 400, 'VALIDATION', 'Zestaw zawiera błędy – popraw zaznaczone pola.', { errors: result.errors });
+    if (!result.ok) return fail(res, 400, 'VALIDATION', 'Zestaw zawiera błędy. Popraw zaznaczone pola.', { errors: result.errors });
     // Blokada mogła pojawić się w międzyczasie – sprawdzamy jeszcze raz tuż przed zapisem.
     const fresh = db.sets.get(set.id);
-    if (!fresh || fresh.lockedByGameId) return fail(res, 423, 'SET_LOCKED', 'Na tym zestawie trwa gra – zapis niemożliwy.');
+    if (!fresh || fresh.lockedByGameId) return fail(res, 423, 'SET_LOCKED', 'Na tym zestawie trwa gra. Zapis niemożliwy.');
     db.sets.update(set.id, result.data.name, result.data);
     res.json(setOut(db.sets.get(set.id)));
   });
@@ -291,6 +312,7 @@ module.exports = function (app, ctx) {
         createdAt: g.createdAt, endedAt: g.endedAt,
         rounds: sum && Array.isArray(sum.rounds) ? sum.rounds.length : 0,
         players: sum ? sum.players : null,
+        online: ((g.config && g.config.settings) || {}).online === true,
       };
     }));
   });
@@ -305,7 +327,8 @@ module.exports = function (app, ctx) {
       players: typeof sum.players === 'number' ? sum.players : null,
       rounds: Array.isArray(sum.rounds) ? sum.rounds : [],
       createdAt: g.createdAt, endedAt: g.endedAt, setName: setNameOf(g),
-      currency: (g.config && g.config.settings && g.config.settings.currency) || '',
+      currency: currencyOf(g),
+      ladder: g.config && Array.isArray(g.config.ladder) ? g.config.ladder : null,
     });
   });
 
@@ -342,6 +365,9 @@ module.exports = function (app, ctx) {
   // Błędy w /api zawsze w formacie JSON.
   // eslint-disable-next-line no-unused-vars
   router.use((err, req, res, next) => {
+    if (err && err.type === 'entity.too.large' && req.path === '/uploads') {
+      return fail(res, 413, 'TOO_LARGE', `Zdjęcie jest za duże (najwyżej ${Math.round(uploads.MAX_UPLOAD / 1024 / 1024)} MB).`);
+    }
     if (err && (err.type === 'entity.parse.failed' || err.type === 'entity.too.large')) {
       return fail(res, err.type === 'entity.too.large' ? 413 : 400, 'BAD_REQUEST', err.type === 'entity.too.large' ? 'Za dużo danych.' : 'Niepoprawny JSON.');
     }

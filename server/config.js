@@ -31,5 +31,7 @@ const config = {
 };
 
 if (!config.dbFile) config.dbFile = path.join(config.dataDir, 'app.db');
+// Zdjęcia do pytań wgrane w panelu organizatora (domyślnie <dataDir>/uploads).
+config.uploadsDir = process.env.UPLOADS_DIR ? path.resolve(root, process.env.UPLOADS_DIR) : path.join(config.dataDir, 'uploads');
 
 module.exports = config;

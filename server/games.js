@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const { EventEmitter } = require('node:events');
 const QRCode = require('qrcode');
 const svgRenderer = require('qrcode/lib/renderer/svg-tag');
-const { createGame, fromJSON, normalizeLadder, normalizeSettings, normalizeSet } = require('./game');
+const { createGame, fromJSON, normalizeLadder, normalizeSettings, normalizeSet, poolCapacity } = require('./game');
 const { MIN_QUESTIONS, MIN_FFF, LADDER_MIN, LADDER_MAX } = require('./rules');
 
 const SAVE_MS = 500;          // zapis stanu nie częściej niż co 500 ms (ważne zmiany od razu)
@@ -36,7 +36,7 @@ function createManager(ctx) {
   events.setMaxListeners(50);
   let closed = false;
 
-  const joinUrlFor = (pin) => `${String(config.publicUrl || '').replace(/\/+$/, '')}/play?pin=${pin}`;
+  const joinUrlFor = (pin, online) => `${String(config.publicUrl || '').replace(/\/+$/, '')}/${online ? 'online/' : 'play'}?pin=${pin}`;
 
   // ---------- Zapis ----------
   function saveNow(entry) {
@@ -128,14 +128,15 @@ function createManager(ctx) {
       throw codeError('SET_TOO_SMALL', `Zestaw musi mieć co najmniej ${MIN_QUESTIONS} poprawnych pytań i ${MIN_FFF} pytanie eliminacyjne.`);
     }
     const lad = normalizeLadder(ladder);
-    if (!lad) throw codeError('BAD_LADDER', `Niepoprawna drabinka kwot (${LADDER_MIN}–${LADDER_MAX} szczebli, kwoty całkowite rosnące od 1).`);
+    if (!lad) throw codeError('BAD_LADDER', `Niepoprawna drabinka nagród (${LADDER_MIN}–${LADDER_MAX} szczebli, wartości całkowite rosnące od 1).`);
+    checkCapacity(norm, lad.length);
     const sets = normalizeSettings(settings);
 
     const id = db.newId('g');
     const pin = newPin();
     const hostToken = newHostToken();
     const hostTokenHash = db.sha256(hostToken);
-    const joinUrl = joinUrlFor(pin);
+    const joinUrl = joinUrlFor(pin, sets.online);
     const qr = qrDataUrl(joinUrl);
 
     const { entry, deps } = makeEntry({ id, pin, ownerId: ownerId ?? null, setId: set.id, setName: set.name, hostTokenHash, createdAt: clock.now() });
@@ -181,7 +182,7 @@ function createManager(ctx) {
     if (entry) {
       const s = entry.game.state;
       return {
-        id: entry.id, pin: entry.pin, status: 'live', phase: s.phase,
+        id: entry.id, pin: entry.pin, status: 'live', phase: s.phase, online: s.settings.online === true,
         players: s.players.length,
         rounds: s.history.map((h) => ({ name: h.name, amount: h.amount, reason: h.reason, level: h.level, at: h.at })),
         createdAt: entry.createdAt, ownerId: entry.ownerId, setId: entry.setId, setName: entry.setName,
@@ -198,6 +199,14 @@ function createManager(ctx) {
     };
   }
 
+  // Zestaw musi mieć pytanie na każdy szczebel drabinki (poziom szczebla albo najbliższy z zapasem).
+  function checkCapacity(norm, rungs) {
+    const cap = poolCapacity(norm.questions, rungs, []);
+    if (cap.players < 1) {
+      throw codeError('SET_TOO_SMALL', `Zestaw ma za mało pytań na ${cap.missing.length === 1 ? 'szczebel' : 'szczeble'} ${cap.missing.join(', ')} tej drabinki. Dodaj pytania z tego poziomu trudności.`);
+    }
+  }
+
   // ---------- Zmiana zestawu między graczami ----------
   const ownsSet = (entry, set) => !!set && (entry.ownerId == null || set.ownerId == null || String(set.ownerId) === String(entry.ownerId));
 
@@ -210,10 +219,12 @@ function createManager(ctx) {
       const norm = normalizeSet(set ? set.data : null);
       const current = it.id === entry.setId;
       const lockedElsewhere = !!(set && set.lockedByGameId && set.lockedByGameId !== entry.id && !lockIsStale(set.lockedByGameId));
-      const tooSmall = norm.questions.length < MIN_QUESTIONS || norm.fffQuestions.length < MIN_FFF;
+      const cap = poolCapacity(norm.questions, entry.game.state.ladder.length, []);
+      const tooSmall = norm.questions.length < MIN_QUESTIONS || norm.fffQuestions.length < MIN_FFF || cap.players < 1;
       return {
         id: it.id, name: it.name,
         questions: norm.questions.length, fff: norm.fffQuestions.length,
+        players: cap.players,
         current,
         available: !current && !lockedElsewhere && !tooSmall,
         reason: current ? 'w grze' : lockedElsewhere ? 'używany w innej grze' : tooSmall ? 'za mało pytań' : null,
@@ -235,6 +246,7 @@ function createManager(ctx) {
     if (norm.questions.length < MIN_QUESTIONS || norm.fffQuestions.length < MIN_FFF) {
       throw codeError('SET_TOO_SMALL', `Zestaw musi mieć co najmniej ${MIN_QUESTIONS} poprawnych pytań i ${MIN_FFF} pytanie eliminacyjne.`);
     }
+    checkCapacity(norm, entry.game.state.ladder.length);
     const row = db.games.get(entry.id);
     const r = entry.game.replaceSet({ ...JSON.parse(JSON.stringify(set.data)), name: set.name });
     if (!r.ok) throw codeError(r.error, r.message);
@@ -286,7 +298,7 @@ function createManager(ctx) {
           createdAt: row.createdAt,
         });
         entry.game = fromJSON(row.state, deps);
-        const joinUrl = joinUrlFor(row.pin);
+        const joinUrl = joinUrlFor(row.pin, entry.game.state.settings.online);
         if (entry.game.state.joinUrl !== joinUrl || !entry.game.state.qr) entry.game.setJoinInfo(joinUrl, qrDataUrl(joinUrl));
         entries.set(entry.id, entry);
         if (entry.game.phase === 'ENDED') { finalize(entry); continue; }

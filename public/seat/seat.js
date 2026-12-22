@@ -28,7 +28,7 @@
   let endedTimer = null;
   let sending = null;        // litera propozycji wysłanej, a jeszcze niepotwierdzonej (natychmiastowa reakcja)
 
-  function money(n) { return Milion.fmt.money(n, S && S.game ? S.game.currency : 'zł'); }
+  function money(n) { return Milion.fmt.prize(n, S && S.game); }
 
   function say(msg, ms) {
     flash = msg;
@@ -68,7 +68,7 @@
         else wait('Gorący fotel', 'Czekamy na start', 'Gracza na ten fotel wyłonią eliminacje.');
         break;
       case 'FFF_QUESTION':
-        wait('Eliminacje', 'Czekaj – trwają eliminacje', 'Kto najszybciej odpowie poprawnie, usiądzie tutaj.', st.fff && st.fff.deadline);
+        wait('Eliminacje', 'Trwają eliminacje', 'Kto najszybciej odpowie poprawnie, usiądzie tutaj.', st.fff && st.fff.deadline);
         break;
       case 'FFF_RESULTS':
         wait('Eliminacje', 'Eliminacje zakończone', 'Za chwilę poznamy gracza…');
@@ -100,16 +100,17 @@
     const f = r && r.final;
     const win = st.phase === 'WIN';
     $('end-label').textContent = win ? 'Wygrana!' : 'Koniec gry';
-    $('end-title').textContent = (r ? r.player.name + ', w' : 'W') + 'ygrywasz';
-    $('end-amount').textContent = f ? money(f.amount) : '';
+    const zero = !!f && !f.amount;
+    $('end-title').textContent = zero ? (r ? r.player.name + ', brawa za odwagę!' : 'Brawa za odwagę!') : (r ? r.player.name + ', w' : 'W') + 'ygrywasz';
+    $('end-amount').textContent = f && !zero ? money(f.amount) : '';
     let txt = '';
-    if (f && f.reason === 'win') txt = 'Gratulacje! Doszedłeś do samego końca drogi.';
+    if (f && f.reason === 'win') txt = 'Gratulacje! To sam szczyt drabinki.';
     else if (f && f.reason === 'walkAway') txt = 'Rezygnujesz z dalszej gry i zabierasz to, co już masz.';
-    else if (f) txt = 'Tym razem odpowiedź była błędna, ale kwota gwarantowana zostaje Twoja.';
+    else if (f) txt = 'Tym razem odpowiedź była błędna, ale nagroda gwarantowana zostaje Twoja.';
     const res = r && r.result;
     const q = r && r.question;
     $('end-text').textContent = txt;
-    const cor = res && res.correct && q && f && f.reason !== 'win' ? 'Poprawna odpowiedź: ' + res.correct + ': ' + (q.answers[res.correct] || '') : '';
+    const cor = res && res.correct && q && f && f.reason !== 'win' ? 'Poprawna odpowiedź: ' + Milion.answerLabel(q, res.correct) : '';
     $('end-correct').textContent = cor;
     show($('end-correct'), !!cor);
     document.body.classList.toggle('is-win', win);
@@ -146,7 +147,7 @@
       $('lst-' + k).className = 's-life-st' + (req ? ' is-req' : '');
     }
 
-    // Kwoty
+    // Nagrody
     $('amt-for').textContent = money(r.winnings.playingFor);
     $('amt-cur').textContent = money(r.winnings.current);
     $('amt-wrong').textContent = money(r.winnings.ifWrong);
@@ -161,6 +162,10 @@
       $('q-text').textContent = 'Pytanie ' + r.level + ' za ' + money(step.amount);
       sq.classList.add('s-q--wait');
     }
+    const qimg = q ? Milion.imageUrl(q.image) : null;
+    $('s-qimg').classList.toggle('hidden', !qimg);
+    $('s-play').classList.toggle('has-img', !!qimg);
+    if (qimg && $('s-qimg-img').getAttribute('src') !== qimg) $('s-qimg-img').setAttribute('src', qimg);
     const key = q ? r.level + '|' + q.text : null;
     if (key !== qKey) {
       qKey = key;
@@ -198,6 +203,7 @@
       }
       b.className = cls;
       b.querySelector('.lz-text').textContent = txt || '';
+      Milion.setAnswerImage(b.querySelector('.lz-in'), q && txt != null && q.answerImages ? q.answerImages[l] : null, 'Zdjęcie odpowiedzi ' + l);
       b.disabled = !pick || !!removed || txt == null;
       b.setAttribute('aria-pressed', prop === l ? 'true' : 'false');
     });
@@ -207,9 +213,31 @@
     $('s-status').className = 's-status' + (q && prop && !q.locked && st.phase !== 'Q_REVEAL' && prop !== q.selected ? ' is-prop' : '')
       + (revealed ? (res.ok ? ' is-ok' : ' is-bad') : '');
 
+    renderOwn(st, q, pick, prop);
     renderPanels(st);
     renderLadder(st);
   }
+
+  // Bez prowadzącego gracz sam zatwierdza odpowiedź i sam rezygnuje.
+  let leaveAt = 0;
+  function renderOwn(st, q, pick, prop) {
+    const on = st.game.settings.auto && !!q && q.shownCount === 4 && !q.locked && !st.round.result;
+    show($('s-own'), on);
+    if (!on) { leaveAt = 0; return; }
+    const sure = Date.now() - leaveAt < 5000;
+    const letter = prop || q.selected;
+    $('own-leave').textContent = sure ? 'Na pewno?' : 'Rezygnuję';
+    $('own-leave').disabled = !pick;
+    $('own-final').textContent = sure ? 'Zabierasz ' + money(st.round.winnings.current) : letter ? 'Zatwierdź ' + letter : 'Wybierz odpowiedź';
+    $('own-final').disabled = sure || !pick || !letter;
+  }
+  $('own-final').addEventListener('click', async () => { const ack = await conn.emit('seat:final', {}); if (!ack.ok) say(ack.message || 'Nie udało się zatwierdzić.'); });
+  $('own-leave').addEventListener('click', async () => {
+    if (Date.now() - leaveAt < 5000) { leaveAt = 0; const ack = await conn.emit('seat:leave', {}); if (!ack.ok) say(ack.message || 'Nie udało się.'); return; }
+    leaveAt = Date.now();
+    setTimeout(() => { if (S) render(); }, 5050);
+    render();
+  });
 
   function statusText(st) {
     if (flash) return flash;
@@ -221,17 +249,17 @@
     if (st.phase === 'Q_READY') return 'Za chwilę pytanie nr ' + r.level + ' za ' + money(r.winnings.playingFor) + '.';
     if (st.revealing) return 'Sprawdzamy odpowiedź…';
     if (st.phase === 'Q_REVEAL' && r.result) {
-      return r.result.ok ? 'Dobrze! Masz już ' + money(r.winnings.current) + '.' : 'Niestety – poprawna odpowiedź to ' + r.result.correct + '.';
+      return r.result.ok ? 'Dobrze! Masz już ' + money(r.winnings.current) + '.' : 'Niestety, poprawna odpowiedź to ' + r.result.correct + '.';
     }
     if (a && a.status === 'voting') return 'Pytamy publiczność… Poczekaj na wynik głosowania.';
-    if (ph && ph.status === 'ringing') return ph.friend ? 'Dzwonisz do: ' + ph.friend.name + '. Przeczytaj pytanie!' : 'Rozmowa z przyjacielem – czas leci!';
-    if (r.request) return 'Poprosiłeś o koło: ' + LIFE_NAMES[r.request] + '. Czekaj na prowadzącego.';
+    if (ph && ph.status === 'ringing') return ph.friend ? 'Dzwonisz do: ' + ph.friend.name + '. Przeczytaj pytanie!' : 'Rozmowa z przyjacielem. Czas leci!';
+    if (r.request) return 'Koło czeka na zgodę: ' + LIFE_NAMES[r.request] + '. Czekaj na prowadzącego.';
     if (!q) return '';
     if (q.locked) return 'Ostateczna odpowiedź: ' + q.selected + '. Trzymamy kciuki!';
-    if (q.shownCount < 4) return 'Prowadzący czyta pytanie i odpowiedzi…';
-    if (q.selected && q.proposal && q.proposal !== q.selected) return 'Twoja propozycja: ' + q.proposal + ' – czekaj, aż prowadzący zatwierdzi.';
+    if (q.shownCount < 4) return st.game.settings.auto ? 'Za chwilę wszystkie odpowiedzi…' : 'Prowadzący czyta pytanie i odpowiedzi…';
+    if (q.selected && q.proposal && q.proposal !== q.selected) return 'Twoja propozycja: ' + q.proposal + '. Czekaj, aż prowadzący zatwierdzi.';
     if (q.selected) return 'Zaznaczono ' + q.selected + '. Chcesz zmienić? Dotknij innej odpowiedzi.';
-    if (q.proposal) return 'Twoja propozycja: ' + q.proposal + ' – czekaj, aż prowadzący zatwierdzi.';
+    if (q.proposal) return 'Twoja propozycja: ' + q.proposal + (st.game.settings.auto ? '. Zatwierdź albo zmień.' : '. Czekaj, aż prowadzący zatwierdzi.');
     return '';
   }
 
@@ -248,7 +276,7 @@
         const t = el('span', 's-timer-sm');
         t.dataset.deadline = a.deadline;
         meta.appendChild(t);
-        meta.appendChild(el('span', null, ' · ' + a.voted + '/' + a.eligible));
+        meta.appendChild(el('span', null, ', ' + a.voted + '/' + a.eligible));
       } else meta.appendChild(el('span', null, 'Wynik'));
       const box = $('aud-bars');
       clear(box);
@@ -266,7 +294,7 @@
           c.appendChild(el('span', 's-bar-l', l));
           box.appendChild(c);
         }
-      } else box.appendChild(el('p', 's-wait-txt', 'Głosowanie trwa – wynik po zamknięciu.'));
+      } else box.appendChild(el('p', 's-wait-txt', 'Głosowanie trwa. Wynik po zamknięciu.'));
     }
     const ph = r.phone;
     show($('p-phone'), !!ph);
@@ -390,7 +418,7 @@
   function setStatus(s) {
     const badge = $('conn-badge');
     const weak = s === 'weak';
-    badge.textContent = weak ? 'Słabe połączenie' : 'Brak połączenia – łączę ponownie…';
+    badge.textContent = weak ? 'Słabe połączenie' : 'Brak połączenia. Łączę ponownie…';
     badge.classList.toggle('conn-badge--weak', weak);
     show(badge, weak || s === 'offline' || (s === 'connecting' && S != null));
   }

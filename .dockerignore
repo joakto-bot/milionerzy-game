@@ -6,3 +6,5 @@ data/backups
 test
 docs
 .env
+data/uploads
+backups

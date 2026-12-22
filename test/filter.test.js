@@ -148,7 +148,7 @@ function checkView(s, v, out, label) {
 
 // Prowadzi pełną grę i po każdym kroku sprawdza wszystkie widoki.
 function scriptedGame({ onStep, revealDelayMs = 1000 } = {}) {
-  const h = newGame({ settings: { revealDelayMs, audienceLive: false } });
+  const h = newGame({ settings: { revealDelayMs, audienceLive: false }, setData: makeSet({ perLevel: 5 }) });
   const { game, clock } = h;
   const ids = {};
   const step = (label) => onStep(game, ids, label);

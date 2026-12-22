@@ -44,11 +44,31 @@
   }
 
   // ---------- Formatowanie ----------
+  // Nagrody to punkty, nie pieniądze – waluty (zł, € …) nigdy nie są pokazywane (to samo sprawdza serwer).
+  const MONEY_UNIT_RE = /^(zł|zl|złoty|złote|złotych|złotówek|złotówki|pln|gr|grosz|grosze|groszy|€|eur|euro|\$|usd|dolar|dolary|dolarów|£|gbp|funt|funty|funtów|chf|frank|franki|kč|czk|uah|hrywna|hrywny|hrywien)\.?$/i;
+  function isMoneyUnit(v) { return typeof v === 'string' && MONEY_UNIT_RE.test(v.trim()); }
+  const DEFAULT_UNIT = 'pkt';
   const fmt = {
+    // liczba z twardymi spacjami co 3 cyfry + jednostka (np. „1 000 pkt”)
     money(amount, currency) {
       const n = Math.round(Number(amount) || 0);
       const s = String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-      return currency ? s + ' ' + currency : s;
+      const unit = isMoneyUnit(currency) ? DEFAULT_UNIT : currency;
+      return unit ? s + ' ' + unit : s;
+    },
+    // Czy drabinka gry ma nagrody tekstowe („Szóstka”, „Plusik”…).
+    hasLabels(game) {
+      return !!(game && Array.isArray(game.ladder) && game.ladder.some((x) => x && x.label));
+    },
+    // Nagroda o wartości `amount` w grze `game`: tekst szczebla, a bez tekstu liczba z jednostką.
+    // 0 przy nagrodach tekstowych = „brak”.
+    prize(amount, game) {
+      const g = game || {};
+      const n = Math.round(Number(amount) || 0);
+      const ladder = Array.isArray(g.ladder) ? g.ladder : [];
+      for (let i = 0; i < ladder.length; i++) if (ladder[i] && ladder[i].amount === n && ladder[i].label) return ladder[i].label;
+      if (fmt.hasLabels(g)) return n ? String(n) : 'brak';
+      return fmt.money(n, g.currency === undefined ? DEFAULT_UNIT : g.currency);
     },
     // pozostały czas w sekundach (zaokrąglony w górę, nie mniej niż 0)
     secondsLeft(deadline) {
@@ -181,5 +201,41 @@
     };
   }
 
-  window.Milion = { connect: connect, now: now, store: store, fmt: fmt, qs: qs };
+  // ---------- Zdjęcia w pytaniach ----------
+  // Tylko adresy http(s):// i ścieżki od / (serwer też to sprawdza – tu druga linia obrony).
+  function imageUrl(v) {
+    return typeof v === 'string' && /^(https?:\/\/|\/(?!\/))[^\s"'<>\\]+$/i.test(v) ? v : null;
+  }
+  // Miniatura zdjęcia w polu odpowiedzi (.lz-in): wstawiana za literą, usuwana, gdy zdjęcia nie ma.
+  function setAnswerImage(inner, url, alt) {
+    if (!inner) return;
+    const u = imageUrl(url);
+    let img = null;
+    for (let i = 0; i < inner.children.length; i++) if (inner.children[i].classList.contains('ans-img')) img = inner.children[i];
+    if (!u) {
+      if (img) img.remove();
+      inner.classList.remove('has-img');
+      return;
+    }
+    if (!img) {
+      img = document.createElement('img');
+      img.className = 'ans-img';
+      img.decoding = 'async';
+      img.draggable = false;
+      const letter = inner.querySelector('.lz-letter');
+      if (letter && letter.parentNode === inner) letter.after(img); else inner.prepend(img);
+    }
+    if (img.getAttribute('src') !== u) img.setAttribute('src', u);
+    img.alt = alt || '';
+    inner.classList.add('has-img');
+  }
+  // Treść odpowiedzi do zdań typu „poprawna: B: Kraków” (odpowiedź może być samym zdjęciem).
+  function answerLabel(q, l) {
+    const t = q && q.answers ? q.answers[l] : null;
+    if (t) return l + ': ' + t;
+    if (q && q.answerImages && q.answerImages[l]) return l + ' (zdjęcie)';
+    return l;
+  }
+
+  window.Milion = { connect: connect, now: now, store: store, fmt: fmt, qs: qs, isMoneyUnit: isMoneyUnit, imageUrl: imageUrl, setAnswerImage: setAnswerImage, answerLabel: answerLabel };
 })();

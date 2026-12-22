@@ -76,6 +76,11 @@ function open(file) {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
   db.exec(SCHEMA);
 
+  // Które gotowe zestawy (data/sets) konto już dostało. Konta sprzed tej kolumny miały tylko „przyklad.json”.
+  if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'samples')) {
+    db.exec("ALTER TABLE users ADD COLUMN samples TEXT NOT NULL DEFAULT '[]'; UPDATE users SET samples = '[\"przyklad.json\"]';");
+  }
+
   const q = (sql) => db.prepare(sql);
   const now = () => Date.now();
 
@@ -84,6 +89,8 @@ function open(file) {
     userById: q('SELECT * FROM users WHERE id = ?'),
     userInsert: q('INSERT INTO users (login, password_hash, created_at) VALUES (?, ?, ?)'),
     userSetPass: q('UPDATE users SET password_hash = ? WHERE id = ?'),
+    userSetSamples: q('UPDATE users SET samples = ? WHERE id = ?'),
+    userIds: q("SELECT id FROM users WHERE password_hash LIKE 'scrypt$%'"), // tylko konta, na które można się zalogować
     userCount: q('SELECT COUNT(*) AS n FROM users'),
 
     sesInsert: q('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)'),
@@ -146,6 +153,9 @@ function open(file) {
     users: {
       byLogin: (login) => st.userByLogin.get(String(login)) || null,
       byId: (id) => st.userById.get(id) || null,
+      ids: () => st.userIds.all().map((r) => r.id),
+      samples: (id) => parse((st.userById.get(id) || {}).samples, []),
+      setSamples: (id, list) => { st.userSetSamples.run(JSON.stringify(list), id); },
       create(login, passwordHash) {
         const r = st.userInsert.run(String(login), passwordHash, now());
         return Number(r.lastInsertRowid);

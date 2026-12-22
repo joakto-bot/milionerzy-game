@@ -129,26 +129,37 @@ function checkCredentials(login, password) {
   return null;
 }
 
-// Przykładowy zestaw dla nowego konta.
-function sampleSet(config) {
-  const file = path.join((config && config.root) || path.resolve(__dirname, '..'), 'data', 'sets', 'przyklad.json');
-  try {
-    const res = setformat.validateSet(JSON.parse(fs.readFileSync(file, 'utf8')), { defaultName: 'Przykładowy zestaw' });
-    return res.ok ? res.data : null;
-  } catch {
-    return null;
-  }
+const FIRST_SAMPLE = 'przyklad.json';
+
+// Gotowe zestawy z data/sets: [{ file, data }], „przyklad.json” na początku.
+function sampleSets(config) {
+  const dir = path.join((config && config.root) || path.resolve(__dirname, '..'), 'data', 'sets');
+  let files; try { files = fs.readdirSync(dir).filter((f) => f.endsWith('.json')); } catch { return []; }
+  files.sort((a, b) => (b === FIRST_SAMPLE) - (a === FIRST_SAMPLE) || a.localeCompare(b));
+  return files.map((file) => {
+    try { return { file, data: setformat.validateSet(JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')), { defaultName: 'Przykładowy zestaw' }).data }; } catch { return { file, data: null }; }
+  }).filter((x) => x.data);
 }
 
-// Zakłada konto (rzuca Error z .code = 'BAD_INPUT' | 'LOGIN_TAKEN'); nowe konto dostaje przykładowy zestaw.
+// Dokłada kontu gotowe zestawy, których jeszcze nie dostało. Usunięte przez organizatora nie wracają.
+function giveSamples(ctx, userId) {
+  const got = ctx.db.users.samples(userId), fresh = sampleSets(ctx.config).filter((x) => !got.includes(x.file));
+  if (!fresh.length) return 0;
+  ctx.db.transaction(() => {
+    fresh.slice().reverse().forEach((x) => ctx.db.sets.create(userId, x.data.name, x.data)); // najnowszy jest pierwszy na liście
+    ctx.db.users.setSamples(userId, got.concat(fresh.map((x) => x.file)));
+  });
+  return fresh.length;
+}
+
+// Zakłada konto (rzuca Error z .code = 'BAD_INPUT' | 'LOGIN_TAKEN'); nowe konto dostaje gotowe zestawy.
 async function createUser(ctx, login, password) {
   const problem = checkCredentials(login, password);
   if (problem) throw Object.assign(new Error(problem), { code: 'BAD_INPUT' });
   if (ctx.db.users.byLogin(login)) throw Object.assign(new Error('Taki login już istnieje.'), { code: 'LOGIN_TAKEN' });
   const hash = await hashPassword(password);
   const id = ctx.db.users.create(login, hash);
-  const sample = sampleSet(ctx.config);
-  if (sample) ctx.db.sets.create(id, sample.name, sample);
+  giveSamples(ctx, id);
   return id;
 }
 
@@ -189,5 +200,5 @@ module.exports = {
   COOKIE,
   hashPassword, verifyPassword, parseCookies,
   startSession, endSession, attachUser, requireUser, authenticate,
-  checkCredentials, createUser, setPassword, ensureAdmin, sampleSet,
+  checkCredentials, createUser, setPassword, ensureAdmin, sampleSets, giveSamples,
 };

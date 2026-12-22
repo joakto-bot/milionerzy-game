@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { winningsFor, percentOf, DEFAULT_LADDER, fromJSON, normalizeSet } = require('../server/game');
 const { newGame, makeSet, must, act, doAct, addPlayers, currentQuestion, wrongLetter, toAnswers, answer, seededRandom, L } = require('./helpers');
+const { filterState } = require('../server/filter');
 
 const amounts = DEFAULT_LADDER.map((r) => r.amount);
 
@@ -527,8 +528,8 @@ test('wymiana pytania: inne pytanie, stan pytania od nowa, użyte koło zostaje 
 // ---------- Losowanie pytań ----------
 
 test('pytania się nie powtarzają; brak pytania z poziomu → najbliższy poziom', () => {
-  // tylko poziomy 1, 5 i 12 (po 4 pytania)
-  const setData = makeSet({ perLevel: 4, levels: 12 });
+  // tylko poziomy 1, 5 i 12 (po 5 pytań); szczeble 2–3 → poziom 1, 4 i 6–8 → 5, 9–11 → 12
+  const setData = makeSet({ perLevel: 5, levels: 12 });
   setData.questions = setData.questions.filter((q) => [1, 5, 12].includes(q.level));
   const { game, clock } = newGame({ setData });
   const [p] = addPlayers(game, 1);
@@ -542,23 +543,33 @@ test('pytania się nie powtarzają; brak pytania z poziomu → najbliższy pozio
     doAct(game, 'next');
   }
   assert.equal(new Set(seen.map((x) => x.id)).size, 12, 'bez powtórzeń');
-  // szczebel 4: poziom 5 (odległość 1) wygrywa z poziomem 1 (odległość 3); przy równej odległości – niższy
-  assert.deepEqual(seen.map((x) => x.ql), [1, 1, 1, 5, 5, 5, 5, 12, 12, 12, 12, 1]);
+  // szczebel 4: poziom 5 (odległość 1) wygrywa z poziomem 1 (odległość 3); przy równej odległości – niższy (szczebel 8 → 5)
+  assert.deepEqual(seen.map((x) => x.ql), [1, 1, 1, 5, 5, 5, 5, 5, 12, 12, 12, 12]);
 });
 
-test('gdy brak nieużytych pytań – dowolne, ale nie bieżące', () => {
-  const setData = makeSet({ perLevel: 1 }); // dokładnie 12
-  const { game, clock } = newGame({ setData });
-  const [p1, p2] = addPlayers(game, 2);
-  toAnswers(game, p1.id);
-  for (let l = 1; l <= 11; l++) { answer(game, clock, currentQuestion(game).correct); doAct(game, 'next'); doAct(game, 'showQuestion'); doAct(game, 'showAllAnswers'); }
-  const cur = game.state.round.questionId;
-  doAct(game, 'replaceQuestion');
-  assert.notEqual(game.state.round.questionId, cur);
-  doAct(game, 'walkAway');
-  doAct(game, 'assignPlayer', { playerId: p2.id });
+test('wymiana pytania: tylko z zapasu poziomu; niewidziane pytanie wraca do puli', () => {
+  const setData = makeSet({ perLevel: 1 }); // dokładnie 12 – zapasu brak
+  const { game } = newGame({ setData });
+  const [p1] = addPlayers(game, 1);
+  doAct(game, 'assignPlayer', { playerId: p1.id });
   doAct(game, 'startRound');
-  assert.ok(game.state.round.questionId);
+  const cur = game.state.round.questionId;
+  assert.equal(act(game, 'replaceQuestion').error, 'NO_SPARE');
+  assert.equal(game.state.round.questionId, cur);
+
+  const two = newGame({ setData: makeSet({ perLevel: 2 }) });
+  const [q1] = addPlayers(two.game, 1);
+  doAct(two.game, 'assignPlayer', { playerId: q1.id });
+  doAct(two.game, 'startRound');
+  const first = two.game.state.round.questionId;
+  doAct(two.game, 'replaceQuestion'); // jeszcze w Q_READY – sala nie widziała
+  const second = two.game.state.round.questionId;
+  assert.notEqual(second, first);
+  assert.ok(!two.game.state.usedQuestions.includes(first), 'niewidziane wraca do puli');
+  doAct(two.game, 'showQuestion');
+  assert.equal(act(two.game, 'replaceQuestion').error, undefined); // wraca `first`
+  assert.equal(two.game.state.round.questionId, first);
+  assert.ok(two.game.state.usedQuestions.includes(second), 'pokazane zostaje zużyte');
 });
 
 test('normalizeSet nadaje id i odrzuca błędne pytania', () => {
@@ -581,7 +592,7 @@ test('normalizeSet nadaje id i odrzuca błędne pytania', () => {
 // ---------- Eliminacje ----------
 
 function fffGame(n = 4, settings = {}) {
-  const h = newGame({ settings: { fffSeconds: 20, ...settings }, setData: makeSet({ fffCount: 1 }) });
+  const h = newGame({ settings: { fffSeconds: 20, ...settings }, setData: makeSet({ fffCount: 2 }) });
   const players = addPlayers(h.game, n);
   return { ...h, players };
 }
@@ -763,17 +774,23 @@ test('eliminacje: po wyczerpaniu puli najpierw pytania bez pokazanych wyników',
   assert.equal(h.game.state.fff.questionId, second, 'wraca pytanie, którego wyników nie pokazano');
 });
 
-test('eliminacje: kolejne pytania bez powtórzeń, potem dowolne inne niż ostatnie', () => {
+test('eliminacje: kolejne pytania bez powtórzeń, po wyczerpaniu NO_FFF; resetQuestions przywraca pulę', () => {
   const h = newGame({ setData: makeSet({ fffCount: 3 }) });
   addPlayers(h.game, 1);
   const seen = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 3; i++) {
     doAct(h.game, 'startFff');
     seen.push(h.game.state.fff.questionId);
     doAct(h.game, 'closeFff');
   }
-  assert.equal(new Set(seen.slice(0, 3)).size, 3);
-  assert.notEqual(seen[3], seen[2]);
+  assert.equal(new Set(seen).size, 3);
+  const r = act(h.game, 'startFff');
+  assert.equal(r.error, 'NO_FFF');
+  assert.match(r.message, /zmień zestaw/i);
+  assert.equal(filterState(h.game.state, { role: 'host' }).game.pool.fffLeft, 0);
+  doAct(h.game, 'resetQuestions');
+  doAct(h.game, 'startFff');
+  assert.notEqual(h.game.state.fff.questionId, seen[2], 'bieżące pytanie nie wraca od razu');
 });
 
 // ---------- Uczestnicy ----------
@@ -1041,32 +1058,52 @@ test('poziom pytania skalowany do długości drabinki', () => {
   for (let i = 1; i < 20; i++) assert.ok(levels[i] >= levels[i - 1], `szczebel ${i + 1}: ${levels.join(',')}`);
 });
 
-test('pula pytań: najpierw nieużyte, potem wymienione (nieodkryte), na końcu odkryte z questionRepeated', () => {
-  const setData = makeSet({ perLevel: 1 }); // 12 pytań
+test('pula pytań: pytanie raz zadane odpada; gdy brakuje dla kolejnego gracza – NO_QUESTIONS i reset', () => {
+  const setData = makeSet({ perLevel: 2 }); // 2 pytania na szczebel → 2 graczy
   const { game, clock } = newGame({ setData });
   const [p1, p2, p3] = addPlayers(game, 3);
-  toAnswers(game, p1.id);
-  const replaced = game.state.round.questionId;
-  doAct(game, 'replaceQuestion'); // replaced: użyte, nieodkryte
-  doAct(game, 'showQuestion'); doAct(game, 'showAllAnswers');
-  const revealed = [];
-  for (let l = 1; l <= 11; l++) {
-    assert.equal(game.state.round.questionRepeated, false);
-    revealed.push(game.state.round.questionId);
-    answer(game, clock, currentQuestion(game).correct);
-    doAct(game, 'next');
-    doAct(game, 'showQuestion'); doAct(game, 'showAllAnswers');
+  const pool = () => filterState(game.state, { role: 'host' }).game.pool;
+  assert.deepEqual([pool().playersLeft, pool().missing], [2, []]);
+  const asked = new Set();
+  for (const p of [p1, p2]) {
+    doAct(game, 'assignPlayer', { playerId: p.id });
+    doAct(game, 'startRound');
+    for (let l = 1; l <= 12; l++) {
+      if (l > 1) assert.equal(game.state.round.level, l);
+      doAct(game, 'showQuestion'); doAct(game, 'showAllAnswers');
+      const q = currentQuestion(game);
+      assert.equal(q.level, l, 'pytanie z poziomu szczebla');
+      assert.ok(!asked.has(q.id), 'pytanie się nie powtarza');
+      asked.add(q.id);
+      assert.equal(game.state.round.questionRepeated, false);
+      if (l === 3) { doAct(game, 'walkAway'); break; }
+      answer(game, clock, q.correct);
+      doAct(game, 'next');
+    }
   }
-  // szczebel 12: nieużytych brak → wraca wymienione, nie odkryte
-  assert.equal(game.state.round.questionId, replaced);
-  assert.equal(game.state.round.questionRepeated, false);
-  doAct(game, 'walkAway');
-  // nowy gracz: zostały tylko odkryte → powtórka z ostrzeżeniem
-  doAct(game, 'assignPlayer', { playerId: p2.id });
-  doAct(game, 'startRound');
-  assert.equal(game.state.round.questionRepeated, true);
-  assert.ok([...revealed, replaced].includes(game.state.round.questionId));
-  void p3;
+  // gracz 1 i 2 zużyli po jednym pytaniu ze szczebli 1–3 → na nich brakuje
+  assert.deepEqual([pool().playersLeft, pool().missing], [0, [1, 2, 3]]);
+  const r = act(game, 'assignPlayer', { playerId: p3.id });
+  assert.equal(r.error, 'NO_QUESTIONS');
+  assert.match(r.message, /szczeblach 1, 2, 3/);
+  assert.equal(act(game, 'startFff').error, 'NO_QUESTIONS');
+  assert.equal(act(game, 'resetQuestions').error, undefined);
+  assert.equal(pool().playersLeft, 2);
+  doAct(game, 'assignPlayer', { playerId: p3.id });
+  assert.equal(act(game, 'resetQuestions').error, 'WRONG_PHASE');
+});
+
+test('rungLevels i poolCapacity: brakujący poziom bierze najbliższy z zapasem', () => {
+  const { rungLevels, poolCapacity } = require('../server/game');
+  const qs = [];
+  const add = (level, n) => { for (let i = 0; i < n; i++) qs.push({ id: 'q' + level + '_' + i, level }); };
+  // poziomu 3 brak; poziom 2 ma 1 pytanie (bez zapasu), poziom 4 ma 2 → szczebel 3 bierze z poziomu 4
+  for (const l of [1, 2, 5, 6, 7, 8, 9, 10, 11, 12]) add(l, 1);
+  add(4, 2);
+  const lv = rungLevels(qs, 12);
+  assert.equal(lv[3], 4);
+  assert.deepEqual(poolCapacity(qs, 12, []), { players: 1, missing: [] });
+  assert.deepEqual(poolCapacity(qs, 12, ['q4_0']), { players: 0, missing: [3, 4] });
 });
 
 test('fx safeReached po poprawnej odpowiedzi na szczeblu gwarantowanym', () => {

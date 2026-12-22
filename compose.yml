@@ -7,7 +7,7 @@ services:
       - path: .env
         required: false
     environment:
-      PUBLIC_URL: https://${DOMAIN}
+      PUBLIC_URL: https://${DOMAIN:?Ustaw DOMAIN w pliku .env}
       TRUST_PROXY: "1"
       SECURE_COOKIES: "1"
     volumes:
@@ -27,7 +27,7 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      DOMAIN: ${DOMAIN}
+      DOMAIN: ${DOMAIN:?Ustaw DOMAIN w pliku .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

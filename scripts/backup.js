@@ -14,6 +14,9 @@ const p = (n) => String(n).padStart(2, '0');
 const name = `app-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.db`;
 const target = path.join(dir, name);
 
+// Druga kopia w tej samej minucie zastępuje pierwszą (VACUUM INTO nie nadpisuje pliku).
+if (fs.existsSync(target)) fs.unlinkSync(target);
+
 const db = new DatabaseSync(config.dbFile);
 db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
 db.close();

@@ -1,0 +1,22 @@
+# Wariant dla serwera, który ma już własny nginx / Apache / Traefik na portach 80 i 443.
+# Uruchamia samą aplikację, dostępną tylko lokalnie na 127.0.0.1:3000 – HTTPS robi Twój serwer WWW.
+# Uruchom: docker compose -f compose.proxy.yml up -d --build   (domena i hasło z pliku .env)
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PUBLIC_URL: https://${DOMAIN:?Ustaw DOMAIN w pliku .env}
+      TRUST_PROXY: "1"
+      SECURE_COOKIES: "1"
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    volumes:
+      - app_data:/data
+      - ./public/assets:/app/public/assets:ro
+
+volumes:
+  app_data:

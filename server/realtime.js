@@ -29,7 +29,7 @@ const MESSAGES = {
   RATE_LIMIT: 'Za dużo prób dołączenia. Odczekaj minutę.',
   RATE_LIMIT_NEW: 'Za dużo nowych uczestników z tej sieci. Odczekaj chwilę.',
   RATE_LIMIT_PAIR: 'Za dużo nowych kodów parowania. Odczekaj minutę.',
-  BUSY: 'Serwer jest zajęty – spróbuj za chwilę.',
+  BUSY: 'Serwer jest zajęty. Spróbuj za chwilę.',
   ALREADY_JOINED: 'To urządzenie już dołączyło do gry.',
   NOT_JOINED: 'Najpierw dołącz do gry.',
   NOT_ALLOWED: 'Ta akcja nie jest dostępna dla tego urządzenia.',
@@ -129,7 +129,7 @@ module.exports = function attachRealtime(io, ctx) {
     if (b.role === 'play' && !socketsIn(b.gameId).some((s) => s.data.b && s.data.b.playerId === b.playerId)) {
       entry.game.setPlayerConnected(b.playerId, false);
     }
-    if ((b.role === 'screen' || b.role === 'seat') && !socketsIn(b.gameId).some((s) => s.data.b && s.data.b.role === b.role)) {
+    if ((b.role === 'screen' || b.role === 'seat') && !b.viewer && !socketsIn(b.gameId).some((s) => s.data.b && s.data.b.role === b.role && !s.data.b.viewer)) {
       entry.game.setDeviceConnected(b.role, false);
     }
   }
@@ -140,7 +140,7 @@ module.exports = function attachRealtime(io, ctx) {
     socket.data.b = { gameId: entry.id, ...b };
     socket.join(room(entry.id));
     if (b.role === 'play') { entry.game.setPlayerConnected(b.playerId, true); startRtt(socket); }
-    if (b.role === 'screen' || b.role === 'seat') entry.game.setDeviceConnected(b.role, true);
+    if ((b.role === 'screen' || b.role === 'seat') && !b.viewer) entry.game.setDeviceConnected(b.role, true);
     sendState(socket, entry);
   }
 
@@ -221,6 +221,16 @@ module.exports = function attachRealtime(io, ctx) {
     const entry = games.byHostToken(typeof p.hostToken === 'string' && p.hostToken.length <= TOKEN_MAX ? p.hostToken : '');
     if (!entry) return fail('BAD_TOKEN', MESSAGES.BAD_HOST_TOKEN);
     bind(socket, entry, { role: 'host', hostTokenHash: entry.hostTokenHash });
+    return { ok: true, gameId: entry.id };
+  }
+
+  // Gra online: ekran gry na własnym telefonie albo laptopie, sam PIN wystarcza (bez parowania).
+  function joinViewer(socket, p) {
+    const ip = ipOf(socket);
+    if (blocked(ip)) return fail('RATE_LIMIT');
+    const entry = /^\d{6}$/.test(String(p.pin || '')) ? games.byPin(String(p.pin)) : null;
+    if (!entry || !entry.game.state.settings.online) return countFailure(failLimiter, ip) ? fail('BAD_PIN') : fail('RATE_LIMIT');
+    bind(socket, entry, { role: 'screen', viewer: true });
     return { ok: true, gameId: entry.id };
   }
 
@@ -305,7 +315,7 @@ module.exports = function attachRealtime(io, ctx) {
     if (!p) return fail('BAD_REQUEST');
     switch (p.role) {
       case 'host': return joinHost(socket, p);
-      case 'screen':
+      case 'screen': return p.online ? joinViewer(socket, p) : joinDevice(socket, p.role, p);
       case 'seat': return joinDevice(socket, p.role, p);
       case 'play': return joinPlay(socket, p);
       default: return fail('BAD_ROLE');
@@ -333,7 +343,7 @@ module.exports = function attachRealtime(io, ctx) {
     // Nowe urządzenie tej roli zastępuje stare.
     for (const s of socketsIn(entry.id)) {
       const b = s.data.b;
-      if (b && b.role === role && b.tokenHash !== pend.tokenHash) kickSocket(s, 'To urządzenie zostało zastąpione innym.');
+      if (b && b.role === role && !b.viewer && b.tokenHash !== pend.tokenHash) kickSocket(s, 'To urządzenie zostało zastąpione innym.');
     }
     entry.game.setDevice(role, pend.tokenHash);
     const s = allSockets().get(pend.socketId);
@@ -345,7 +355,7 @@ module.exports = function attachRealtime(io, ctx) {
     if (p.role !== 'screen' && p.role !== 'seat') return fail('BAD_DEVICE_ROLE');
     for (const s of socketsIn(entry.id)) {
       const b = s.data.b;
-      if (b && b.role === p.role) kickSocket(s, 'Prowadzący odłączył to urządzenie.');
+      if (b && b.role === p.role && !b.viewer) kickSocket(s, 'Prowadzący odłączył to urządzenie.');
     }
     entry.game.setDevice(p.role, null);
     return { ok: true };
@@ -377,14 +387,20 @@ module.exports = function attachRealtime(io, ctx) {
     return r;
   }
 
+  function seatAction(entry, kind, p) {
+    if (kind === 'propose') return entry.game.seatPropose(p.letter);
+    if (kind === 'final') return entry.game.seatFinal();
+    if (kind === 'leave') return entry.game.seatLeave();
+    if (kind !== 'lifeline' || typeof p.type !== 'string') return fail('BAD_REQUEST');
+    return entry.game.seatLifeline(p.type, typeof p.friendId === 'string' ? p.friendId : null);
+  }
+
   function onSeat(kind) {
     return (socket, p) => {
       if (!p) return fail('BAD_REQUEST');
       const { err, entry } = boundEntry(socket, 'seat');
       if (err) return err;
-      if (kind === 'propose') return entry.game.seatPropose(p.letter);
-      if (typeof p.type !== 'string') return fail('BAD_REQUEST');
-      return entry.game.seatLifeline(p.type);
+      return seatAction(entry, kind, p);
     };
   }
 
@@ -397,6 +413,16 @@ module.exports = function attachRealtime(io, ctx) {
       if (kind === 'fff') {
         if (!(typeof p.answer === 'string' || (Array.isArray(p.answer) && p.answer.length <= 4))) return fail('BAD_ANSWER', 'Niepoprawna odpowiedź.');
         return entry.game.playFff(b.playerId, p.answer, receivedAt);
+      }
+      if (kind === 'seat') { // gracz w fotelu na własnym telefonie, tylko w grze bez prowadzącego
+        const st = entry.game.state;
+        if (!st.settings.auto || !st.round || st.round.playerId !== b.playerId) return fail('NOT_ALLOWED');
+        return seatAction(entry, p.co, p);
+      }
+      if (kind === 'lead') {
+        const r = entry.game.lead(b.playerId, p.co, p.id);
+        if (r.ok && r.kickedPlayerId) for (const s of socketsIn(entry.id)) if (s.data.b && s.data.b.playerId === r.kickedPlayerId) kickSocket(s, 'Nie masz już miejsca w tej grze.');
+        return r.ok ? { ok: true } : r;
       }
       if (kind === 'vote') return entry.game.playVote(b.playerId, p.letter);
       if (kind === 'tip') return entry.game.playTip(b.playerId, p.letter);
@@ -436,7 +462,7 @@ module.exports = function attachRealtime(io, ctx) {
   });
   games.events.on('hostToken', (entry) => {
     for (const s of socketsIn(entry.id)) {
-      if (s.data.b && s.data.b.role === 'host') kickSocket(s, 'Link prowadzącego został zmieniony – użyj nowego.');
+      if (s.data.b && s.data.b.role === 'host') kickSocket(s, 'Link prowadzącego został zmieniony. Użyj nowego.');
     }
   });
 
@@ -450,6 +476,10 @@ module.exports = function attachRealtime(io, ctx) {
     socket.on('host:action', handler(socket, onHostAction));
     socket.on('seat:propose', handler(socket, onSeat('propose')));
     socket.on('seat:lifeline', handler(socket, onSeat('lifeline')));
+    socket.on('seat:final', handler(socket, onSeat('final')));
+    socket.on('seat:leave', handler(socket, onSeat('leave')));
+    socket.on('play:seat', handler(socket, onPlay('seat')));
+    socket.on('play:lead', handler(socket, onPlay('lead')));
     socket.on('play:fff', handler(socket, onPlay('fff')));
     socket.on('play:vote', handler(socket, onPlay('vote')));
     socket.on('play:tip', handler(socket, onPlay('tip')));
